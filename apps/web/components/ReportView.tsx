@@ -6,10 +6,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, type GameSummary, type Platform, type Puzzle, type ReportPlatform, type ReportResponse } from '@/lib/api';
 import { DEMO_MODE } from '@/lib/demo';
 import { formatDate, percent, platformName, resultFor, sideName } from '@/lib/format';
+import { loadLocalReport } from '@/lib/local/store';
 import { ClockChart, PhaseChart, ScoreBar } from './charts';
-import { DemoNote } from './DemoNote';
 import { ImportForm } from './ImportForm';
 import { JobProgress } from './JobProgress';
+import { LocalAnalysis } from './LocalAnalysis';
 import { MomentList } from './MomentList';
 import { PuzzleTrainer } from './PuzzleTrainer';
 import styles from './ReportView.module.css';
@@ -18,14 +19,18 @@ interface ReportViewProps {
   platform: ReportPlatform;
   username: string;
   jobId: string | null;
+  /** Online demo only: start analysing in the browser at once (the person just used the import form). */
+  analyse?: boolean;
 }
 
 type State =
   | { status: 'loading' }
   | { status: 'missing' }
-  | { status: 'unavailable' }
   | { status: 'error'; message: string }
-  | { status: 'ready'; data: ReportResponse; games: GameSummary[]; puzzles: Puzzle[] };
+  | { status: 'ready'; data: ReportResponse; games: GameSummary[]; puzzles: Puzzle[]; local: boolean };
+
+/** In the online demo, reports for real players are analysed in, and kept by, the browser. */
+const analysedInBrowser = (platform: ReportPlatform): platform is Platform => DEMO_MODE && platform !== 'demo';
 
 /** The sample report is static (public/demo); every other report comes from the API. */
 function reportSources(platform: ReportPlatform, username: string) {
@@ -42,29 +47,35 @@ const SECTION_FOR: Record<string, string> = {
   missedChances: '#missed-chances',
 };
 
-export function ReportView({ platform, username, jobId: initialJob }: ReportViewProps) {
+export function ReportView({ platform, username, jobId: initialJob, analyse = false }: ReportViewProps) {
   const router = useRouter();
   const [jobId, setJobId] = useState(initialJob);
   const [state, setState] = useState<State>({ status: 'loading' });
 
   const load = useCallback(async () => {
-    if (DEMO_MODE && platform !== 'demo') {
-      setState({ status: 'unavailable' });
-      return;
-    }
-    const sources = reportSources(platform, username);
     try {
+      if (analysedInBrowser(platform)) {
+        const local = await loadLocalReport(platform, username);
+        setState(local ? { status: 'ready', data: local.response, games: local.games, puzzles: local.puzzles, local: true } : { status: 'missing' });
+        return;
+      }
+      const sources = reportSources(platform, username);
       const [data, games, puzzles] = await Promise.all([
         api<ReportResponse>(sources.report),
         api<{ games: GameSummary[] }>(sources.games),
         api<{ puzzles: Puzzle[] }>(sources.puzzles),
       ]);
-      setState({ status: 'ready', data, games: games.games, puzzles: puzzles.puzzles });
+      setState({ status: 'ready', data, games: games.games, puzzles: puzzles.puzzles, local: false });
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setState({ status: 'missing' });
       else setState({ status: 'error', message: (error as Error).message });
     }
   }, [platform, username]);
+
+  const onLocalDone = useCallback(() => {
+    router.replace(`/report/${platform}/${encodeURIComponent(username)}`, { scroll: false });
+    void load();
+  }, [load, platform, router, username]);
 
   useEffect(() => {
     void load();
@@ -88,19 +99,26 @@ export function ReportView({ platform, username, jobId: initialJob }: ReportView
 
       {state.status === 'loading' && !jobId && <p>Loading the report…</p>}
       {state.status === 'error' && <p className="error-text">{state.message}</p>}
-      {state.status === 'unavailable' && (
-        <DemoNote>
-          This online demo runs without its analysis server, so it only has the sample report. To build a report for {username}, run Blunderman on
-          your computer.
-        </DemoNote>
+      {state.status === 'missing' && analysedInBrowser(platform) && (
+        <LocalAnalysis platform={platform} username={username} autoStart={analyse} onDone={onLocalDone} />
       )}
-      {state.status === 'missing' && !jobId && (
+      {state.status === 'missing' && !analysedInBrowser(platform) && !jobId && (
         <section className={styles.empty}>
           <p>No games have been analysed for {username} yet.</p>
           {canImport && <ImportForm defaultPlatform={platform as Platform} defaultUsername={username} />}
         </section>
       )}
-      {state.status === 'ready' && <ReportBody data={state.data} games={state.games} puzzles={state.puzzles} canImport={canImport} platform={platform} />}
+      {state.status === 'ready' && (
+        <ReportBody
+          data={state.data}
+          games={state.games}
+          puzzles={state.puzzles}
+          canImport={canImport}
+          platform={platform}
+          local={state.local}
+          onLocalDone={onLocalDone}
+        />
+      )}
     </div>
   );
 }
@@ -111,12 +129,16 @@ function ReportBody({
   puzzles,
   canImport,
   platform,
+  local,
+  onLocalDone,
 }: {
   data: ReportResponse;
   games: GameSummary[];
   puzzles: Puzzle[];
   canImport: boolean;
   platform: ReportPlatform;
+  local: boolean;
+  onLocalDone: () => void;
 }) {
   const { report, player } = data;
   const { overall } = report;
@@ -129,7 +151,7 @@ function ReportBody({
       <section className={styles.summary}>
         <p className={styles.sample}>
           {report.sample.games} games from {formatDate(report.sample.from)} to {formatDate(report.sample.to)},{' '}
-          {report.sample.moves.toLocaleString('en-GB')} of your moves checked by Stockfish.
+          {report.sample.moves.toLocaleString('en-GB')} of your moves checked by Stockfish{local ? ' in this browser' : ''}.
         </p>
         <dl className={styles.figures}>
           <div>
@@ -151,6 +173,27 @@ function ReportBody({
             </dd>
           </div>
         </dl>
+        {local && (
+          <div className={styles.refresh}>
+            {refreshing ? (
+              <LocalAnalysis
+                platform={platform as Platform}
+                username={player.username}
+                autoStart
+                again
+                onDone={() => {
+                  setRefreshing(false);
+                  onLocalDone();
+                }}
+                onCancel={() => setRefreshing(false)}
+              />
+            ) : (
+              <button type="button" className="quiet" onClick={() => setRefreshing(true)}>
+                Analyse again with new games
+              </button>
+            )}
+          </div>
+        )}
         {canImport && (
           <div className={styles.refresh}>
             {refreshing ? (

@@ -1,0 +1,17 @@
+.intro {
+  display: grid;
+  gap: 12px;
+  max-width: var(--measure);
+  padding: 20px 0 8px;
+}
+
+.intro p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}

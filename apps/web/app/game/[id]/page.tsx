@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { GameView } from '@/components/GameView';
-import { isGameId } from '@/lib/demo';
+import { isGameId } from '@/lib/ids';
 
 interface Props {
   params: Promise<{ id: string }>;

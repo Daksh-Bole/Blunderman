@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ApiError, api, type AnalyzedMove, type GameDetail } from '@/lib/api';
-import { DEMO_MODE, gameDataPath } from '@/lib/demo';
+import type { AnalyzedMove, GameDetail } from '@/lib/api';
+import { loadGame } from '@/lib/games';
 import { GLYPHS, formatClock, formatDate, moveLabel, resultFor, sideName } from '@/lib/format';
 import { Board, toneFor, type BoardArrow } from './Board';
 import { EvalField, type FieldMarker } from './EvalField';
@@ -17,14 +17,9 @@ export function GameView({ id, initialPly }: { id: string; initialPly: number | 
   const [current, setCurrent] = useState(initialPly ? Math.max(0, initialPly - 1) : 0);
 
   useEffect(() => {
-    const path = gameDataPath(id);
-    if (!path) {
-      setError(DEMO_MODE ? 'This online demo only has the sample games.' : 'There is no game with this id.');
-      return;
-    }
-    api<GameDetail>(path)
+    loadGame(id)
       .then(setGame)
-      .catch((err: Error) => setError(err instanceof ApiError && err.status === 404 ? 'There is no game with this id.' : err.message));
+      .catch((err: Error) => setError(err.message));
   }, [id]);
 
   const moves = game?.moves ?? [];

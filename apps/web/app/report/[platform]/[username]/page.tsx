@@ -7,7 +7,7 @@ const PLATFORMS: ReportPlatform[] = ['lichess', 'chesscom', 'demo'];
 
 interface Props {
   params: Promise<{ platform: string; username: string }>;
-  searchParams: Promise<{ job?: string }>;
+  searchParams: Promise<{ job?: string; analyse?: string }>;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -18,7 +18,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ReportPage({ params, searchParams }: Props) {
   const { platform, username } = await params;
-  const { job } = await searchParams;
+  const { job, analyse } = await searchParams;
   if (!PLATFORMS.includes(platform as ReportPlatform)) notFound();
-  return <ReportView platform={platform as ReportPlatform} username={decodeURIComponent(username)} jobId={job ?? null} />;
+  return (
+    <ReportView platform={platform as ReportPlatform} username={decodeURIComponent(username)} jobId={job ?? null} analyse={analyse === '1'} />
+  );
 }

@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { postJson, type Platform } from '@/lib/api';
 import { DEMO_MODE } from '@/lib/demo';
-import { DemoNote } from './DemoNote';
 import styles from './ImportForm.module.css';
 
 interface ImportFormProps {
@@ -19,7 +18,6 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
   const [username, setUsername] = useState(defaultUsername);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [demoFor, setDemoFor] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -29,8 +27,9 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
       return;
     }
     if (DEMO_MODE) {
+      // The online demo has no server: the report page analyses the games in the browser.
       setError(null);
-      setDemoFor(name);
+      router.push(`/report/${platform}/${encodeURIComponent(name)}?analyse=1`);
       return;
     }
     setBusy(true);
@@ -79,14 +78,11 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
         <p id="import-error" className="error-text" role="alert">
           {error}
         </p>
-      ) : demoFor ? (
-        <DemoNote>
-          This online demo runs without its analysis server, so it can&apos;t download {demoFor}&apos;s games. The sample report shows everything a
-          report contains. To analyse your own games, run Blunderman on your computer.
-        </DemoNote>
       ) : (
         <p id="import-hint" className="hint">
-          Your last 100 games. Public games only, no sign-in needed.
+          {DEMO_MODE
+            ? 'Your last 100 games, analysed by Stockfish in your browser. Public games only, no sign-in needed.'
+            : 'Your last 100 games. Public games only, no sign-in needed.'}
         </p>
       )}
     </form>

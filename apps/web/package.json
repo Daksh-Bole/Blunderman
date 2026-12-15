@@ -4,10 +4,12 @@
   "private": true,
   "description": "Blunderman dashboard: weakness reports, game viewer, puzzles and scanning.",
   "scripts": {
+    "predev": "tsc -p ../../packages/core/tsconfig.build.json",
     "dev": "next dev -p 3000",
+    "prebuild": "tsc -p ../../packages/core/tsconfig.build.json",
     "build": "next build",
     "start": "next start -p 3000",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "tsc -p ../../packages/core/tsconfig.build.json && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@blunderman/core": "0.1.0",
