@@ -15,6 +15,7 @@ Every number below was measured in this repository; the commands to reproduce th
 | What | Result |
 | --- | --- |
 | Game analysis speed | 80 blitz games (8,258 moves) analysed in 3 min 31 s on 2 CPU cores at 40,000 nodes per position |
+| Analysis in the browser | 100 Lichess games analysed in 29 s on the live demo, from page load to finished report, in a Chromium browser on a 10-core computer (8 Web Workers, 20,000 nodes per position) |
 | Position cache | Re-analysing the same 80 games takes 3.6 s; a third of all positions repeat across games and are searched once |
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
@@ -155,6 +156,8 @@ python -m blunderman_vision.evaluate --boards 300
 # scoresheet decoder on simulated recognizer errors
 python -m blunderman_vision.simulate
 ```
+
+The browser timing is the time from opening https://blunderman.vercel.app/report/lichess/DrNykterstein?analyse=1 to the finished report, with an empty position cache.
 
 ## Limitations
 
