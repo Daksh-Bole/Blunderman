@@ -1,0 +1,32 @@
+{
+  "name": "@blunderman/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blunderman API and analysis worker.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev:api": "tsx watch --conditions=development src/api.ts",
+    "dev:worker": "tsx watch --conditions=development src/worker.ts",
+    "start:api": "node dist/api.js",
+    "start:worker": "node dist/worker.js",
+    "migrate": "tsx --conditions=development src/migrate.ts",
+    "sample:generate": "tsx --conditions=development scripts/generate-sample-games.ts",
+    "sample:seed": "tsx --conditions=development scripts/seed-sample.ts"
+  },
+  "dependencies": {
+    "@blunderman/core": "0.1.0",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
+    "bullmq": "^6.7.14",
+    "chess.js": "^1.4.0",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}
