@@ -1,0 +1,5 @@
+-r requirements.txt
+# Tests render boards with python-chess's SVG output, which CairoSVG rasterises (needs libcairo2).
+pytest==9.1.1
+httpx==0.29.0
+CairoSVG==2.9.1
