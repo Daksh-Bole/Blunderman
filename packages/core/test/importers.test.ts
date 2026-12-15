@@ -171,7 +171,7 @@ describe('importChessComGames', () => {
       result: '0-1',
       speed: 'blitz',
       timeControl: { initial: 180, increment: 2 },
-      openingName: 'Caro Kann Defense Advance Variation',
+      openingName: 'Caro-Kann Defense Advance Variation',
       white: { name: 'Dakshraj', rating: 1500 },
     });
   });
