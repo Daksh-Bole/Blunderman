@@ -20,7 +20,7 @@ def _block(channels_in: int, channels_out: int) -> nn.Sequential:
 
 
 class SquareNet(nn.Module):
-    """32x32 RGB square in, 13 class scores out. About 100k parameters, fast on a CPU."""
+    """32x32 RGB square in, 13 class scores out. About 163k parameters, fast on a CPU."""
 
     def __init__(self, classes: int = len(CLASSES)) -> None:
         super().__init__()
