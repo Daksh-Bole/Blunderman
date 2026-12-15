@@ -1,0 +1,23 @@
+{
+  "name": "blunderman",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Find where you lose at chess: engine-analysed weakness reports, plus board and scoresheet scanning for over-the-board games.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @blunderman/core && npm run build -w @blunderman/server && npm run build -w @blunderman/web",
+    "test": "npm run test -w @blunderman/core && npm run test -w @blunderman/server",
+    "typecheck": "npm run build -w @blunderman/core && npm run typecheck --workspaces --if-present",
+    "dev:api": "npm run dev:api -w @blunderman/server",
+    "dev:worker": "npm run dev:worker -w @blunderman/server",
+    "dev:web": "npm run dev -w @blunderman/web",
+    "migrate": "npm run migrate -w @blunderman/server"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
