@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  node:
+    name: Core, server and web
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: blunderman_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      STOCKFISH_PATH: /usr/games/stockfish
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/blunderman_test
+      TEST_REDIS_URL: redis://localhost:6379
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Stockfish
+        run: sudo apt-get update && sudo apt-get install -y stockfish
+      - run: npm ci
+      - name: Build core
+        run: npm run build -w @blunderman/core
+      - name: Typecheck
+        run: npm run typecheck --workspaces --if-present
+      - name: Test core
+        run: npm test -w @blunderman/core
+      - name: Test server against Postgres, Redis and Stockfish
+        run: npm test -w @blunderman/server
+      - name: Build web
+        run: npm run build -w @blunderman/web
+
+  vision:
+    name: Vision service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/vision
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: services/vision/requirements-dev.txt
+      - name: Install system libraries
+        run: sudo apt-get update && sudo apt-get install -y libcairo2
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
