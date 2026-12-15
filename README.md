@@ -4,6 +4,8 @@
 
 Over-the-board players get the same report. Photograph or screenshot a board to read the position, or type the moves from a paper scoresheet, mistakes and all: a decoder that knows the rules of chess fixes the misread moves and turns them into a legal game.
 
+**Try it: [blunderman.vercel.app](https://blunderman.vercel.app).** The online demo runs without the backend, for free: the [sample report](https://blunderman.vercel.app/report/demo/sample), the game viewer, the puzzles and the [scoresheet checker](https://blunderman.vercel.app/scan) all work in your browser. Importing your own games and reading pictures need the API, worker and vision service, so run Blunderman on your computer for those ([below](#running-it-locally)).
+
 ![The Blunderman landing page: a real analysed game drawn as a black and white win-chance field, with the blunder marked in red](docs/screenshots/home.png)
 
 ## Measured results

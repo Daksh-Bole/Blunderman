@@ -11,7 +11,8 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { username } = await params;
+  const { platform, username } = await params;
+  if (platform === 'demo') return { title: 'Sample report' };
   return { title: `${decodeURIComponent(username)}'s report` };
 }
 
