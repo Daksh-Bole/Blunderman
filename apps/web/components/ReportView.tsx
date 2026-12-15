@@ -145,6 +145,11 @@ function ReportBody({
   const [refreshing, setRefreshing] = useState(false);
   const [showAllGames, setShowAllGames] = useState(false);
   const visibleGames = showAllGames ? games : games.slice(0, 20);
+  const [showAllOpenings, setShowAllOpenings] = useState(false);
+  // Openings come most played first; the long tail of one-game openings waits behind a button.
+  const visibleOpenings = showAllOpenings
+    ? report.openings
+    : report.openings.filter((opening, index) => index < 12 || opening.verdict === 'weak' || opening.verdict === 'strong');
 
   return (
     <>
@@ -248,7 +253,7 @@ function ReportBody({
               </tr>
             </thead>
             <tbody>
-              {report.openings.map((opening) => (
+              {visibleOpenings.map((opening) => (
                 <tr key={`${opening.color}-${opening.family}`} className={opening.verdict === 'weak' ? 'flagged' : undefined}>
                   <td>{opening.family}</td>
                   <td>{sideName(opening.color)}</td>
@@ -274,6 +279,13 @@ function ReportBody({
             </tbody>
           </table>
         </div>
+        {visibleOpenings.length < report.openings.length && (
+          <p className={styles.more}>
+            <button type="button" className="quiet" onClick={() => setShowAllOpenings(true)}>
+              Show all {report.openings.length} openings
+            </button>
+          </p>
+        )}
       </section>
 
       <section className="block" id="clock" aria-labelledby="clock-title">

@@ -140,5 +140,13 @@ describe('helpers', () => {
     expect(openingNameFromChessComUrl('https://www.chess.com/openings/Sicilian-Defense-Open-Najdorf-Variation-6.Bg5')).toBe(
       'Sicilian Defense Open Najdorf Variation',
     );
+    expect(openingNameFromChessComUrl('https://www.chess.com/openings/Old-Benoni-Defense...3.c4-d6-g6')).toBe('Old Benoni Defense');
+    expect(openingNameFromChessComUrl('https://www.chess.com/openings/Kings-Indian-Attack-Double-Fianchetto')).toBe(
+      "King's Indian Attack Double Fianchetto",
+    );
+    expect(openingNameFromChessComUrl('https://www.chess.com/openings/Caro-Kann-Defense-Advance-Variation-3...Bf5')).toBe(
+      'Caro-Kann Defense Advance Variation',
+    );
+    expect(openingFamily(openingNameFromChessComUrl('https://www.chess.com/openings/Old-Benoni-Defense...3.c4-d6-g6'))).toBe('Old Benoni Defense');
   });
 });
