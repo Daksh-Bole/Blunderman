@@ -7,3 +7,8 @@ export * from './openings.js';
 export * from './analysis.js';
 export * from './report.js';
 export * from './puzzles.js';
+export * from './importers/types.js';
+export * from './importers/http.js';
+export * from './importers/ndjson.js';
+export * from './importers/lichess.js';
+export * from './importers/chesscom.js';
