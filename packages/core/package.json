@@ -1,0 +1,24 @@
+{
+  "name": "@blunderman/core",
+  "version": "0.1.0",
+  "description": "Chess analysis core for Blunderman: PGN parsing, win chance and accuracy, weakness reports, game importers and a Stockfish wrapper.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0"
+  }
+}
