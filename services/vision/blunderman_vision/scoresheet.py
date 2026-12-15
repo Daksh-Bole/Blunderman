@@ -164,22 +164,27 @@ def decode(
             stopped_at = ply
             break
         expanded.sort(key=lambda item: item[0])
-        width = beam_width if guesses else beam_width * 6
-        next_beam: list[_State] = []
-        for total_cost, state, move, san, options in expanded[:width]:
-            board = state.board.copy(stack=False)
-            board.push(move)
-            next_beam.append(_State(board, total_cost, [*state.moves, (move, san)], [*state.options, options]))
-        beam = next_beam
+        beam = _select_beam(expanded, beam_width if guesses else beam_width * 6, beam_width * 6)
 
     best = min(beam, key=lambda s: s.cost)
     moves: list[DecodedMove] = []
     sharpness = 2.0  # turns cost gaps into confidences: an exact, unambiguous reading lands near 0.9
     for ply, ((move, san), options) in enumerate(zip(best.moves, best.options)):
-        weights = [math.exp(-sharpness * cost) for cost, _ in options]
-        chosen = next((math.exp(-sharpness * cost) for cost, option in options if option == san), min(weights))
-        confidence = chosen / sum(weights) if san in [o for _, o in options] else chosen / (sum(weights) + chosen)
         texts = [r.text for r in plies[ply]]
+        if not any(text.strip() for text in texts):
+            # Nothing was read, so the alternatives are the other moves that fit the rest
+            # of the game, and the confidence says how much better the chosen one fits.
+            fits = _moves_that_fit(beam, ply)
+            floor = fits[0][0]
+            weights = [math.exp(-sharpness * (cost - floor)) for cost, _ in fits]
+            chosen = next(cost for cost, option in fits if option == san)
+            confidence = math.exp(-sharpness * (chosen - floor)) / sum(weights)
+            alternatives = [option for _, option in fits if option != san][:3]
+        else:
+            weights = [math.exp(-sharpness * cost) for cost, _ in options]
+            chosen = next((math.exp(-sharpness * cost) for cost, option in options if option == san), min(weights))
+            confidence = chosen / sum(weights) if san in [o for _, o in options] else chosen / (sum(weights) + chosen)
+            alternatives = [option for _, option in options if option != san][:3]
         top = normalize(texts[0]) if texts else ""
         moves.append(
             DecodedMove(
@@ -189,10 +194,48 @@ def decode(
                 readings=texts,
                 changed=top != san,
                 confidence=round(confidence, 3),
-                alternatives=[option for _, option in options if option != san][:3],
+                alternatives=alternatives,
             )
         )
     return DecodeResult(moves, start.fen(), best.board.fen(), round(best.cost, 3), stopped_at is None, stopped_at)
+
+
+_TIE = 1e-9
+
+
+def _select_beam(expanded: list, width: int, cap: int) -> list[_State]:
+    """The next beam: the cheapest candidates, one per position.
+
+    Candidates that tie with the last one kept stay in too, up to `cap`, so the
+    possibilities for a move that could not be read stay open until a later move tells
+    them apart.
+    """
+    beam: list[_State] = []
+    seen: set[str] = set()
+    last = -math.inf
+    for total_cost, state, move, san, options in expanded:
+        if len(beam) >= cap or (len(beam) >= width and total_cost > last + _TIE):
+            break
+        board = state.board.copy(stack=False)
+        board.push(move)
+        position = " ".join(board.fen().split()[:4])
+        if position in seen:
+            continue
+        seen.add(position)
+        beam.append(_State(board, total_cost, [*state.moves, (move, san)], [*state.options, options]))
+        last = total_cost
+    return beam
+
+
+def _moves_that_fit(beam: list[_State], ply: int) -> list[tuple[float, str]]:
+    """The distinct moves the final beam plays at one ply, cheapest first, with the cost of the best game through each."""
+    best: dict[str, float] = {}
+    for state in beam:
+        if ply < len(state.moves):
+            san = state.moves[ply][1]
+            if san not in best or state.cost < best[san]:
+                best[san] = state.cost
+    return sorted(((cost, san) for san, cost in best.items()), key=lambda item: item[0])
 
 
 _RESULT = re.compile(r"^(1-0|0-1|1/2-1/2|½-½|\*)$")

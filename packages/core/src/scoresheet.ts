@@ -145,6 +145,41 @@ function play(state: State, candidate: Candidate): State {
   };
 }
 
+const TIE = 1e-9;
+
+/**
+ * The next beam: the cheapest candidates, one per position. Candidates that tie with
+ * the last one kept stay in too, up to `cap`, so the possibilities for a move that could
+ * not be read stay open until a later move tells them apart.
+ */
+function selectBeam(sorted: Candidate[], width: number, cap: number): State[] {
+  const beam: State[] = [];
+  const seen = new Set<string>();
+  let last = -Infinity;
+  for (const candidate of sorted) {
+    if (beam.length >= cap || (beam.length >= width && candidate.total > last + TIE)) break;
+    const state = play(candidate.state, candidate);
+    const position = state.fen.split(' ').slice(0, 4).join(' ');
+    if (seen.has(position)) continue;
+    seen.add(position);
+    beam.push(state);
+    last = candidate.total;
+  }
+  return beam;
+}
+
+/** The distinct moves the final beam plays at one ply, cheapest first, with the cost of the best game through each. */
+function movesThatFit(beam: State[], ply: number): [number, string][] {
+  const best = new Map<string, number>();
+  for (const state of beam) {
+    const san = state.moves[ply]?.san;
+    if (san === undefined) continue;
+    const cost = best.get(san);
+    if (cost === undefined || state.cost < cost) best.set(san, state.cost);
+  }
+  return [...best.entries()].map(([san, cost]): [number, string] => [cost, san]).sort((a, b) => a[0] - b[0]);
+}
+
 function movetextFrom(startFen: string, moves: { san: string }[]): string {
   const chess = new Chess(startFen);
   const parts: string[] = [];
@@ -196,20 +231,34 @@ export function decodeScoresheet(plies: Reading[][], options: DecodeOptions = {}
       break;
     }
     expanded.sort((a, b) => a.total - b.total);
-    const width = guesses.length ? beamWidth : beamWidth * 6;
-    beam = expanded.slice(0, width).map((candidate) => play(candidate.state, candidate));
+    beam = selectBeam(expanded, guesses.length ? beamWidth : beamWidth * 6, beamWidth * 6);
   }
 
   const best = beam.reduce((a, b) => (b.cost < a.cost ? b : a));
   const sharpness = 2.0; // an exact, unambiguous reading lands near 0.9
   const moves: DecodedMove[] = best.moves.map((move, index) => {
-    const opts = best.options[index]!;
-    const weights = opts.map(([cost]) => Math.exp(-sharpness * cost));
-    const sum = weights.reduce((a, b) => a + b, 0);
-    const listed = opts.find(([, san]) => san === move.san);
-    const chosen = listed ? Math.exp(-sharpness * listed[0]) : Math.min(...weights);
-    const confidence = listed ? chosen / sum : chosen / (sum + chosen);
     const texts = plies[index]!.map((r) => r.text);
+    const unreadable = texts.every((text) => text.trim() === '');
+    let confidence: number;
+    let alternatives: string[];
+    if (unreadable) {
+      // Nothing was read, so the alternatives are the other moves that fit the rest of
+      // the game, and the confidence says how much better the chosen one fits.
+      const fits = movesThatFit(beam, index);
+      const floor = fits[0]![0];
+      const weights = fits.map(([cost]) => Math.exp(-sharpness * (cost - floor)));
+      const chosen = fits.find(([, san]) => san === move.san)![0];
+      confidence = Math.exp(-sharpness * (chosen - floor)) / weights.reduce((a, b) => a + b, 0);
+      alternatives = fits.map(([, san]) => san).filter((san) => san !== move.san).slice(0, 3);
+    } else {
+      const opts = best.options[index]!;
+      const weights = opts.map(([cost]) => Math.exp(-sharpness * cost));
+      const sum = weights.reduce((a, b) => a + b, 0);
+      const listed = opts.find(([, san]) => san === move.san);
+      const chosen = listed ? Math.exp(-sharpness * listed[0]) : Math.min(...weights);
+      confidence = listed ? chosen / sum : chosen / (sum + chosen);
+      alternatives = opts.map(([, san]) => san).filter((san) => san !== move.san).slice(0, 3);
+    }
     const top = texts[0] ? normalizeReading(texts[0]) : '';
     return {
       ply: index + 1,
@@ -218,7 +267,7 @@ export function decodeScoresheet(plies: Reading[][], options: DecodeOptions = {}
       readings: texts,
       changed: top !== move.san,
       confidence: Math.round(confidence * 1000) / 1000,
-      alternatives: opts.map(([, san]) => san).filter((san) => san !== move.san).slice(0, 3),
+      alternatives,
     };
   });
 

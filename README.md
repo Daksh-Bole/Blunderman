@@ -16,8 +16,8 @@ Every number below was measured in this repository; the commands to reproduce th
 | Position cache | Re-analysing the same 80 games takes 3.6 s; a third of all positions repeat across games and are searched once |
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
-| Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 97.7% and 92.4% after decoding |
-| Tests | 97 automated tests: 67 core, 7 end-to-end against real Postgres, Redis and Stockfish, 23 vision |
+| Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 98.4% and 94.4% after decoding |
+| Tests | 101 automated tests: 69 core, 7 end-to-end against real Postgres, Redis and Stockfish, 25 vision |
 
 ## What the report shows
 
@@ -46,7 +46,7 @@ The game viewer steps through every move: the field above the board is the game'
 
 ![A screenshot read into an editable board, analysed by Stockfish](docs/screenshots/scan-board.png)
 
-**Moves from a scoresheet.** Type the moves as written. Handwriting is hard to read, so a recognizer, or a person typing, gives several guesses per move, and some are wrong: "Nt3" for Nf3, "Bb6" for Bb5, a capture written without the x. At any moment only about 30 moves are legal, and a wrong move usually makes the next few impossible. The decoder runs a beam search over the whole game, scores every legal move against the guesses with an edit distance where common handwriting confusions are cheap, and returns the most likely legal game. Moves that could not be read at all are inferred from the moves that follow. The decoder exists twice, in Python for the vision service and in TypeScript in `packages/core`, so the web app can check typed moves in the browser; both pass the same test cases.
+**Moves from a scoresheet.** Type the moves as written. Handwriting is hard to read, so a recognizer, or a person typing, gives several guesses per move, and some are wrong: "Nt3" for Nf3, "Bb6" for Bb5, a capture written without the x. At any moment only about 30 moves are legal, and a wrong move usually makes the next few impossible. The decoder runs a beam search over the whole game, scores every legal move against the guesses with an edit distance where common handwriting confusions are cheap, and returns the most likely legal game. Moves that could not be read at all are inferred from the moves that follow: the search keeps every candidate that fits equally well, up to 60 partial games, and merges move orders that reach the same position, until a later move rules candidates out. The decoder exists twice, in Python for the vision service and in TypeScript in `packages/core`, so the web app can check typed moves in the browser; both pass the same test cases.
 
 ![A typed scoresheet with misread moves corrected in green and a guess in orange](docs/screenshots/scoresheet.png)
 

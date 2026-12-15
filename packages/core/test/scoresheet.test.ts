@@ -39,6 +39,25 @@ describe('scoresheet decoder', () => {
     expect(result.moves.map((m) => m.san)).toEqual(['e4', 'd5', 'exd5']);
   });
 
+  it('keeps every fitting move open until a later move tells them apart', () => {
+    // Twenty replies to 1. e4 fit the next few moves equally well. Only ...Be7 and then
+    // ...exd4 show that Black played 1...e5.
+    const text = '1. e4 ? 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. d4 exd4';
+    const result = decodeScoresheet(parseTypedMoves(text));
+    expect(result.moves[1]!.san).toBe('e5');
+    expect(result.moves[1]!.confidence).toBeGreaterThan(0.9);
+    expect(result.movetext.endsWith('9. d4 exd4')).toBe(true);
+  });
+
+  it('offers the moves that fit the rest of the game for an unreadable move', () => {
+    // Nothing after the gap says whether the e-pawn went to e5 or e6.
+    const result = decodeScoresheet(parseTypedMoves('1. e4 ? 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7'));
+    const gap = result.moves[1]!;
+    expect(['e5', 'e6']).toContain(gap.san);
+    expect(gap.alternatives).toContain(gap.san === 'e5' ? 'e6' : 'e5');
+    expect(gap.confidence).toBeLessThan(0.6);
+  });
+
   it('is confident about exact readings and unsure about guesses', () => {
     const result = decodeScoresheet(parseTypedMoves('1. e4 e5 2. Nf3 ?'));
     expect(result.moves[0]!.confidence).toBeGreaterThan(0.8);

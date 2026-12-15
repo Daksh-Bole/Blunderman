@@ -35,6 +35,25 @@ def test_unreadable_move_is_inferred_from_the_next_move():
     assert [m.san for m in result.moves] == ["e4", "d5", "exd5"]
 
 
+def test_keeps_every_fitting_move_open_until_a_later_move_tells_them_apart():
+    # Twenty replies to 1. e4 fit the next few moves equally well. Only ...Be7 and then
+    # ...exd4 show that Black played 1...e5.
+    text = "1. e4 ? 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. d4 exd4"
+    result = decode(parse_typed_moves(text))
+    assert result.moves[1].san == "e5"
+    assert result.moves[1].confidence > 0.9
+    assert result.movetext.endswith("9. d4 exd4")
+
+
+def test_offers_the_moves_that_fit_the_rest_of_the_game_for_an_unreadable_move():
+    # Nothing after the gap says whether the e-pawn went to e5 or e6.
+    result = decode(parse_typed_moves("1. e4 ? 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7"))
+    gap = result.moves[1]
+    assert gap.san in ("e5", "e6")
+    assert ("e6" if gap.san == "e5" else "e5") in gap.alternatives
+    assert gap.confidence < 0.6
+
+
 def test_exact_readings_are_confident_and_guesses_are_not():
     result = decode(parse_typed_moves("1. e4 e5 2. Nf3 ?"))
     assert result.moves[0].confidence > 0.8

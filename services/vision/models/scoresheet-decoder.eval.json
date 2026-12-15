@@ -7,26 +7,26 @@
     "decoded": 0.9959315668683497,
     "flaggedForReview": 0.013874400166910078,
     "errorsCaughtByFlag": 0.3076923076923077,
-    "secondsPerGame": 0.5860580931539121
+    "secondsPerGame": 0.8367219359978385
   },
   {
     "noise": 0.06,
     "moves": 9586,
     "recognizerTop1": 0.832776966409347,
     "truthAmongGuesses": 0.992489046526184,
-    "decoded": 0.9773628207803046,
-    "flaggedForReview": 0.02743584393907782,
-    "errorsCaughtByFlag": 0.34101382488479265,
-    "secondsPerGame": 0.617548546065455
+    "decoded": 0.9841435426663885,
+    "flaggedForReview": 0.026809931149593156,
+    "errorsCaughtByFlag": 0.35526315789473684,
+    "secondsPerGame": 0.8262808478396871
   },
   {
     "noise": 0.12,
     "moves": 9586,
     "recognizerTop1": 0.6780721886083872,
     "truthAmongGuesses": 0.9638013770081368,
-    "decoded": 0.9235343208846234,
-    "flaggedForReview": 0.06832881285207594,
-    "errorsCaughtByFlag": 0.35743519781718963,
-    "secondsPerGame": 0.6309931615124578
+    "decoded": 0.94408512413937,
+    "flaggedForReview": 0.06676403087836429,
+    "errorsCaughtByFlag": 0.40298507462686567,
+    "secondsPerGame": 0.7838519241498865
   }
 ]
