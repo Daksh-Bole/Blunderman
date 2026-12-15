@@ -4,3 +4,6 @@ export * from './game.js';
 export * from './phases.js';
 export * from './stats.js';
 export * from './openings.js';
+export * from './analysis.js';
+export * from './report.js';
+export * from './puzzles.js';
