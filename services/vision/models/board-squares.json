@@ -1,0 +1,45 @@
+{
+  "classes": [
+    "empty",
+    "wK",
+    "wQ",
+    "wR",
+    "wB",
+    "wN",
+    "wP",
+    "bK",
+    "bQ",
+    "bR",
+    "bB",
+    "bN",
+    "bP"
+  ],
+  "input": [
+    3,
+    32,
+    32
+  ],
+  "normalisation": "RGB / 255 - 0.5",
+  "trainBoards": 1400,
+  "trainPieceSets": [
+    "cburnett",
+    "merida",
+    "alpha",
+    "california",
+    "cardinal",
+    "chessnut",
+    "companion",
+    "fresca",
+    "gioco",
+    "governor",
+    "kosal",
+    "leipzig",
+    "maestro",
+    "pirouetti",
+    "riohacha",
+    "spatial"
+  ],
+  "valSquareAccuracy": 0.9999,
+  "valBoardAccuracy": 0.9933,
+  "trainedSeconds": 834
+}

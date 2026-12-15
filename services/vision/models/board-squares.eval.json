@@ -1,0 +1,13 @@
+{
+  "heldOutPieceSets": {
+    "boards": 300,
+    "squareAccuracy": 0.9958854166666666,
+    "boardAccuracy": 0.8566666666666667
+  },
+  "otherRendererInPage": {
+    "boards": 300,
+    "boardFound": 1.0,
+    "squareAccuracy": 1.0,
+    "boardAccuracy": 1.0
+  }
+}

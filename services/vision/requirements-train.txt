@@ -1,0 +1,6 @@
+-r requirements-dev.txt
+# Training only. For a CPU-only install use:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+onnx==1.23.2
+onnxscript==0.7.2
