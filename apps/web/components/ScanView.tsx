@@ -1,9 +1,12 @@
 'use client';
 
+import { decodeScoresheet, parseTypedMoves, type DecodeResult, type DecodedMove } from '@blunderman/core/scoresheet';
 import { useRouter } from 'next/navigation';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError, api, postJson, type Platform, type PositionAnalysis } from '@/lib/api';
+import { DEMO_MODE } from '@/lib/demo';
 import { Board } from './Board';
+import { DemoNote } from './DemoNote';
 import styles from './ScanView.module.css';
 
 interface SquareReading {
@@ -20,21 +23,6 @@ interface BoardScan {
   squares: SquareReading[];
   lowConfidence: string[];
   warnings: string[];
-}
-
-interface DecodedMove {
-  ply: number;
-  san: string;
-  readings: string[];
-  changed: boolean;
-  confidence: number;
-  alternatives: string[];
-}
-
-interface DecodeResponse {
-  moves: DecodedMove[];
-  movetext: string;
-  complete: boolean;
 }
 
 const PALETTE = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
@@ -102,6 +90,32 @@ export function ScanView() {
 }
 
 function BoardScanner() {
+  if (DEMO_MODE) return <BoardScannerPreview />;
+  return <LiveBoardScanner />;
+}
+
+/** The online demo has no vision service, so it shows what a scan looks like instead. */
+function BoardScannerPreview() {
+  return (
+    <section className={styles.section} aria-labelledby="scan-board">
+      <h2 id="scan-board">Read a position from a picture</h2>
+      <DemoNote showSample={false}>
+        Reading boards from pictures needs Blunderman&apos;s vision service, which this online demo doesn&apos;t run. Here is a screenshot of a
+        scan: the board was read square by square, and the hard-to-read squares are outlined for you to check.
+      </DemoNote>
+      <figure className={styles.preview}>
+        <img
+          src="/screens/scan-board.webp"
+          width={1072}
+          height={816}
+          alt="A chess screenshot read into an editable board, with the best move from Stockfish drawn as a green arrow"
+        />
+      </figure>
+    </section>
+  );
+}
+
+function LiveBoardScanner() {
   const [scan, setScan] = useState<BoardScan | null>(null);
   const [placement, setPlacement] = useState<Record<string, string>>({});
   const [turn, setTurn] = useState<'w' | 'b'>('w');
@@ -283,7 +297,8 @@ function BoardScanner() {
 function ScoresheetEntry() {
   const router = useRouter();
   const [text, setText] = useState('');
-  const [decoded, setDecoded] = useState<DecodeResponse | null>(null);
+  const [decoded, setDecoded] = useState<DecodeResult | null>(null);
+  const [copied, setCopied] = useState(false);
   const [platform, setPlatform] = useState<Platform>('lichess');
   const [username, setUsername] = useState('');
   const [color, setColor] = useState<'w' | 'b'>('w');
@@ -291,15 +306,32 @@ function ScoresheetEntry() {
   const [busy, setBusy] = useState<'checking' | 'adding' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function check(input = text) {
+  /** The decoder runs in the browser; the timeout lets "Checking…" paint before it starts. */
+  function check(input = text) {
     setBusy('checking');
     setError(null);
+    setCopied(false);
+    window.setTimeout(() => {
+      try {
+        const plies = parseTypedMoves(input);
+        if (plies.length === 0) throw new Error('No moves found. Type them like 1. e4 e5 2. Nf3.');
+        if (plies.length > 600) throw new Error('That is more than 300 moves. Check one game at a time.');
+        setDecoded(decodeScoresheet(plies));
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setBusy(null);
+      }
+    }, 30);
+  }
+
+  async function copy() {
+    if (!decoded) return;
     try {
-      setDecoded(await postJson<DecodeResponse>('/api/scans/scoresheet/decode', { text: input }));
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 503 ? 'Move checking is not switched on for this server.' : (err as Error).message);
-    } finally {
-      setBusy(null);
+      await navigator.clipboard.writeText(decoded.movetext);
+      setCopied(true);
+    } catch {
+      setError('Your browser blocked copying. Select the moves in the box above instead.');
     }
   }
 
@@ -393,6 +425,9 @@ function ScoresheetEntry() {
 
       {decoded && (
         <div className={styles.decoded}>
+          {!decoded.complete && decoded.stoppedAt !== null && (
+            <p className="error-text">These moves reach checkmate or stalemate before the end of what you typed, so the moves after that were left out.</p>
+          )}
           <p>
             {decoded.moves.length} moves read.{' '}
             {fixes === 0 ? 'Nothing needed fixing.' : `${fixes} ${fixes === 1 ? 'move was' : 'moves were'} corrected (green).`}{' '}
@@ -419,6 +454,19 @@ function ScoresheetEntry() {
             </table>
           </div>
 
+          <p className={styles.copyRow}>
+            <button type="button" className="quiet" onClick={() => void copy()}>
+              {copied ? 'Copied' : 'Copy the moves'}
+            </button>
+            <span className="hint">Paste them into any chess site&apos;s analysis board.</span>
+          </p>
+
+          {DEMO_MODE ? (
+            <DemoNote>
+              Adding a game to a report needs Blunderman&apos;s analysis server, which this online demo doesn&apos;t run. Copy the moves, or run
+              Blunderman on your computer to add over-the-board games to your report.
+            </DemoNote>
+          ) : (
           <form className={styles.addForm} onSubmit={add} noValidate>
             <h3>Add this game to your report</h3>
             <div className={styles.fields}>
@@ -455,6 +503,7 @@ function ScoresheetEntry() {
               </button>
             </p>
           </form>
+          )}
         </div>
       )}
     </section>

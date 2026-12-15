@@ -25,8 +25,14 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@blunderman/core/scoresheet": [
+        "../../packages/core/src/scoresheet.ts"
       ]
-    }
+    },
+    "customConditions": [
+      "development"
+    ]
   },
   "include": [
     "next-env.d.ts",

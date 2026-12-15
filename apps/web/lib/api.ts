@@ -29,7 +29,8 @@ export interface ReportResponse {
 }
 
 export interface GameSummary {
-  id: number;
+  /** A number for games in the database, "demo-<n>" for the static sample games. */
+  id: number | string;
   source: string;
   url: string | null;
   playedAt: string | null;

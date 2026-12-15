@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { postJson, type Platform } from '@/lib/api';
+import { DEMO_MODE } from '@/lib/demo';
+import { DemoNote } from './DemoNote';
 import styles from './ImportForm.module.css';
 
 interface ImportFormProps {
@@ -17,12 +19,18 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
   const [username, setUsername] = useState(defaultUsername);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [demoFor, setDemoFor] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const name = username.trim();
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/.test(name)) {
       setError('Usernames are 2 to 30 letters, numbers, dashes or underscores.');
+      return;
+    }
+    if (DEMO_MODE) {
+      setError(null);
+      setDemoFor(name);
       return;
     }
     setBusy(true);
@@ -71,6 +79,11 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
         <p id="import-error" className="error-text" role="alert">
           {error}
         </p>
+      ) : demoFor ? (
+        <DemoNote>
+          This online demo runs without its analysis server, so it can&apos;t download {demoFor}&apos;s games. The sample report shows everything a
+          report contains. To analyse your own games, run Blunderman on your computer.
+        </DemoNote>
       ) : (
         <p id="import-hint" className="hint">
           Your last 100 games. Public games only, no sign-in needed.

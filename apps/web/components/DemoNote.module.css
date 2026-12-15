@@ -1,0 +1,19 @@
+.note {
+  max-width: var(--measure);
+  padding: 12px 16px;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--text);
+  border-radius: var(--radius);
+}
+
+.note p {
+  margin: 0;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px !important;
+}

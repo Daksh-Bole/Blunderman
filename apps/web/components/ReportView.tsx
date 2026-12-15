@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, type GameSummary, type Platform, type Puzzle, type ReportPlatform, type ReportResponse } from '@/lib/api';
+import { DEMO_MODE } from '@/lib/demo';
 import { formatDate, percent, platformName, resultFor, sideName } from '@/lib/format';
 import { ClockChart, PhaseChart, ScoreBar } from './charts';
+import { DemoNote } from './DemoNote';
 import { ImportForm } from './ImportForm';
 import { JobProgress } from './JobProgress';
 import { MomentList } from './MomentList';
@@ -21,8 +23,16 @@ interface ReportViewProps {
 type State =
   | { status: 'loading' }
   | { status: 'missing' }
+  | { status: 'unavailable' }
   | { status: 'error'; message: string }
   | { status: 'ready'; data: ReportResponse; games: GameSummary[]; puzzles: Puzzle[] };
+
+/** The sample report is static (public/demo); every other report comes from the API. */
+function reportSources(platform: ReportPlatform, username: string) {
+  if (platform === 'demo') return { report: '/demo/report.json', games: '/demo/games.json', puzzles: '/demo/puzzles.json' };
+  const base = `/api/players/${platform}/${encodeURIComponent(username)}`;
+  return { report: `${base}/report`, games: `${base}/games?limit=200`, puzzles: `${base}/puzzles` };
+}
 
 const SECTION_FOR: Record<string, string> = {
   openings: '#openings',
@@ -36,21 +46,25 @@ export function ReportView({ platform, username, jobId: initialJob }: ReportView
   const router = useRouter();
   const [jobId, setJobId] = useState(initialJob);
   const [state, setState] = useState<State>({ status: 'loading' });
-  const base = `/api/players/${platform}/${encodeURIComponent(username)}`;
 
   const load = useCallback(async () => {
+    if (DEMO_MODE && platform !== 'demo') {
+      setState({ status: 'unavailable' });
+      return;
+    }
+    const sources = reportSources(platform, username);
     try {
       const [data, games, puzzles] = await Promise.all([
-        api<ReportResponse>(`${base}/report`),
-        api<{ games: GameSummary[] }>(`${base}/games?limit=200`),
-        api<{ puzzles: Puzzle[] }>(`${base}/puzzles`),
+        api<ReportResponse>(sources.report),
+        api<{ games: GameSummary[] }>(sources.games),
+        api<{ puzzles: Puzzle[] }>(sources.puzzles),
       ]);
       setState({ status: 'ready', data, games: games.games, puzzles: puzzles.puzzles });
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setState({ status: 'missing' });
       else setState({ status: 'error', message: (error as Error).message });
     }
-  }, [base]);
+  }, [platform, username]);
 
   useEffect(() => {
     void load();
@@ -62,7 +76,7 @@ export function ReportView({ platform, username, jobId: initialJob }: ReportView
     void load();
   }, [load, platform, router, username]);
 
-  const canImport = platform === 'lichess' || platform === 'chesscom';
+  const canImport = !DEMO_MODE && (platform === 'lichess' || platform === 'chesscom');
 
   return (
     <div className={styles.report}>
@@ -74,6 +88,12 @@ export function ReportView({ platform, username, jobId: initialJob }: ReportView
 
       {state.status === 'loading' && !jobId && <p>Loading the report…</p>}
       {state.status === 'error' && <p className="error-text">{state.message}</p>}
+      {state.status === 'unavailable' && (
+        <DemoNote>
+          This online demo runs without its analysis server, so it only has the sample report. To build a report for {username}, run Blunderman on
+          your computer.
+        </DemoNote>
+      )}
       {state.status === 'missing' && !jobId && (
         <section className={styles.empty}>
           <p>No games have been analysed for {username} yet.</p>

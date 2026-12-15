@@ -17,7 +17,7 @@ Every number below was measured in this repository; the commands to reproduce th
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
 | Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 97.7% and 92.4% after decoding |
-| Tests | 89 automated tests: 59 core, 7 end-to-end against real Postgres, Redis and Stockfish, 23 vision |
+| Tests | 97 automated tests: 67 core, 7 end-to-end against real Postgres, Redis and Stockfish, 23 vision |
 
 ## What the report shows
 
@@ -46,7 +46,7 @@ The game viewer steps through every move: the field above the board is the game'
 
 ![A screenshot read into an editable board, analysed by Stockfish](docs/screenshots/scan-board.png)
 
-**Moves from a scoresheet.** Type the moves as written. Handwriting is hard to read, so a recognizer, or a person typing, gives several guesses per move, and some are wrong: "Nt3" for Nf3, "Bb6" for Bb5, a capture written without the x. At any moment only about 30 moves are legal, and a wrong move usually makes the next few impossible. The decoder runs a beam search over the whole game, scores every legal move against the guesses with an edit distance where common handwriting confusions are cheap, and returns the most likely legal game. Moves that could not be read at all are inferred from the moves that follow.
+**Moves from a scoresheet.** Type the moves as written. Handwriting is hard to read, so a recognizer, or a person typing, gives several guesses per move, and some are wrong: "Nt3" for Nf3, "Bb6" for Bb5, a capture written without the x. At any moment only about 30 moves are legal, and a wrong move usually makes the next few impossible. The decoder runs a beam search over the whole game, scores every legal move against the guesses with an edit distance where common handwriting confusions are cheap, and returns the most likely legal game. Moves that could not be read at all are inferred from the moves that follow. The decoder exists twice, in Python for the vision service and in TypeScript in `packages/core`, so the web app can check typed moves in the browser; both pass the same test cases.
 
 ![A typed scoresheet with misread moves corrected in green and a guess in orange](docs/screenshots/scoresheet.png)
 
@@ -93,10 +93,11 @@ npm run dev:worker   # analysis worker (in a second terminal)
 npm run dev:web      # web app on :3000 (in a third terminal)
 ```
 
-Load the sample report at `/report/demo/sample`:
+The sample report at `/report/demo/sample` needs no database: its report, games and puzzles are static files in `apps/web/public/demo`. After changing the analysis or report code, rebuild them:
 
 ```bash
-npm run sample:seed -w @blunderman/server
+npm run sample:seed -w @blunderman/server     # analyse the 80 sample games into Postgres
+npm run sample:export -w @blunderman/server   # write the report, games and puzzles to apps/web/public/demo
 ```
 
 Turn on scanning:
@@ -108,7 +109,7 @@ uvicorn blunderman_vision.api:app --port 8000
 # and start the API with VISION_URL=http://localhost:8000
 ```
 
-Or run everything in Docker with `docker compose up --build` and open http://localhost:3000. To load the sample into the Docker database, run `DATABASE_URL=postgres://postgres:blunderman@localhost:5433/blunderman npm run sample:seed -w @blunderman/server` from your machine.
+Or run everything in Docker with `docker compose up --build` and open http://localhost:3000.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -121,6 +122,7 @@ Or run everything in Docker with `docker compose up --build` and open http://loc
 | `VISION_URL` | unset | Vision service; scanning is off without it |
 | `CORS_ORIGINS` | `http://localhost:3000` | Origins allowed to call the API directly |
 | `API_URL` (web) | `http://localhost:4000` | Where the web app proxies `/api` requests |
+| `NEXT_PUBLIC_DEMO_MODE` (web) | unset | `1` builds the online demo, which needs no backend; on by default on Vercel when `API_URL` is unset |
 
 ## Tests
 
@@ -152,7 +154,7 @@ python -m blunderman_vision.simulate
 
 ## Limitations
 
-- **The sample report runs on synthetic games.** Stockfish plays both sides from an opening book, with simulated blitz clocks and deliberately planted weaknesses, so the report has real patterns to find. Imports from Lichess and Chess.com use the live APIs. The sample player was given a weak Caro-Kann, worse endgames and panic in time trouble. The report found the endgame and clock patterns and did not flag the Caro-Kann (32% against 38% overall in 14 games is not conclusive). It did flag the London System, where the sample player scored 2 wins in 16 games. That weakness was not planted; it is a side effect of how the sample games were generated.
+- **The sample report runs on synthetic games.** Stockfish plays both sides from an opening book, with simulated blitz clocks and deliberately planted weaknesses, so the report has real patterns to find. Imports from Lichess and Chess.com use the live APIs. The sample player was given a weak Caro-Kann, worse endgames and panic in time trouble. The report found the endgame and clock patterns and did not flag the Caro-Kann (32% against 38% overall in 14 games is not conclusive). It did flag the London System (listed under its family, the Queen's Pawn Game), where the sample player scored 2 wins in 16 games. That weakness was not planted; it is a side effect of how the sample games were generated.
 - **Handwriting is not read from photos yet.** The decoder works today on typed moves and on any recognizer's guesses, but no handwriting model is trained in this repository. Its numbers come from a simulated recognizer, and real handwriting errors will differ. The next step is a recognizer trained on the [Handwritten Chess Scoresheet dataset](https://sites.google.com/view/chess-scoresheet-dataset).
 - **Real-board photos are experimental.** The square model is trained on digital boards, so photos are flattened from their corners and then usually need a few squares fixed by hand. A model trained on [ChessReD](https://data.4tu.nl/datasets/99b5c721-280b-450b-b058-b2900b69a90f), a dataset of 10,800 phone photos of real boards, would close the gap.
 

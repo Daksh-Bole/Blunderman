@@ -14,7 +14,8 @@
     "start:worker": "node dist/worker.js",
     "migrate": "tsx --conditions=development src/migrate.ts",
     "sample:generate": "tsx --conditions=development scripts/generate-sample-games.ts",
-    "sample:seed": "tsx --conditions=development scripts/seed-sample.ts"
+    "sample:seed": "tsx --conditions=development scripts/seed-sample.ts",
+    "sample:export": "tsx --conditions=development scripts/export-demo.ts"
   },
   "dependencies": {
     "@blunderman/core": "0.1.0",
