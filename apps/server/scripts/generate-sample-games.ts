@@ -158,7 +158,7 @@ async function playGame(engine: UciEngine, index: number): Promise<ImportedGame>
   }
   if (!result) result = '1/2-1/2';
 
-  const playedAt = new Date(Date.UTC(2026, 9, 15) + index * 21.6 * 3600 * 1000 + Math.floor(random() * 3 * 3600 * 1000));
+  const playedAt = new Date(Date.UTC(2026, 9, 4) + index * 21.6 * 3600 * 1000 + Math.floor(random() * 3 * 3600 * 1000));
   const white = playerColor === 'w' ? { name: PLAYER, rating: 1520 } : opponent;
   const black = playerColor === 'b' ? { name: PLAYER, rating: 1520 } : opponent;
   const date = playedAt.toISOString().slice(0, 10).replace(/-/g, '.');

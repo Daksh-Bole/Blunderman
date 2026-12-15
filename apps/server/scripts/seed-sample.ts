@@ -20,6 +20,7 @@ const pool = createPool(config.databaseUrl);
 await migrate(pool);
 const repo = new Repository(pool);
 const player = await repo.upsertPlayer('demo', 'sample');
+await pool.query(`update players set display_name = 'Sample player' where id = $1`, [player.id]);
 const inserted = await repo.insertGames(player.id, 'sample', games);
 console.log(`Inserted ${inserted} new games for demo/sample`);
 
