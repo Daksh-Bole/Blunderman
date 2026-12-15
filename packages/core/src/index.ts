@@ -12,3 +12,7 @@ export * from './importers/http.js';
 export * from './importers/ndjson.js';
 export * from './importers/lichess.js';
 export * from './importers/chesscom.js';
+export * from './engine/uci.js';
+export * from './engine/pool.js';
+export * from './engine/cache.js';
+export * from './engine/evaluate.js';
