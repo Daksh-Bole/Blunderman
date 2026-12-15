@@ -113,6 +113,12 @@ describe('conversion, defence and missed chances', () => {
     expect(report.missedChances.examples[0]).toMatchObject({ gameId: 'missed', ply: 3, best: 'Best' });
   });
 
+  it('ignores swings that never change who is better', () => {
+    // Already winning at 80%, the opponent's slip takes it to 98%, the reply drops back to 79%: still winning.
+    const stillWinning = gameFromCurve({ id: 'swing', playerColor: 'w', result: '1-0', curve: [80, 80, 98, 79, 79] });
+    expect(buildReport([stillWinning], { now: fixedNow }).missedChances.count).toBe(0);
+  });
+
   it('records the date range of the sample', () => {
     expect(report.sample).toMatchObject({ games: 4, from: '2026-12-01T10:00:00.000Z' });
     expect(report.generatedAt).toBe('2026-12-16T00:00:00.000Z');
@@ -139,8 +145,32 @@ describe('phases', () => {
       }),
     );
     const report = buildReport(games, { now: fixedNow });
-    expect(report.phases.weakest).toBe('endgame');
+    expect(report.phases).toMatchObject({ weakest: 'endgame', basis: 'accuracy' });
     expect(report.headlines.find((h) => h.section === 'phases')!.title).toBe('The endgame is your weakest phase');
+  });
+
+  it('judges by blunder rate when blunders are common enough to compare', () => {
+    // Equal small slips everywhere, but a 25-point blunder every 8th White move in the endgame.
+    const curve: number[] = [50];
+    for (let ply = 1; ply <= 120; ply++) {
+      const previous = curve.at(-1)!;
+      const whiteMove = ply % 2 === 1;
+      if (whiteMove && ply > 60 && ply % 16 === 1) curve.push(previous - 25);
+      else if (whiteMove) curve.push(previous - 1);
+      else curve.push(50);
+    }
+    const games = Array.from({ length: 4 }, (_, i) =>
+      gameFromCurve({
+        id: `b${i}`,
+        playerColor: 'w',
+        result: '0-1',
+        curve,
+        phase: (ply) => (ply <= 20 ? 'opening' : ply <= 60 ? 'middlegame' : 'endgame'),
+      }),
+    );
+    const report = buildReport(games, { now: fixedNow });
+    expect(report.phases).toMatchObject({ weakest: 'endgame', basis: 'blunders' });
+    expect(report.headlines.find((h) => h.section === 'phases')!.detail).toMatch(/^You blunder [\d.]+ times per 100 moves in the endgame, against 0 in the middlegame\.$/);
   });
 });
 

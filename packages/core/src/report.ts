@@ -119,6 +119,8 @@ export interface PhaseStat {
 export interface PhaseSection {
   phases: PhaseStat[];
   weakest: Phase | null;
+  /** What singled the weakest phase out: its blunder rate, or (with few blunders) its accuracy. */
+  basis: 'blunders' | 'accuracy' | null;
   examples: Moment[];
 }
 
@@ -177,6 +179,15 @@ const TIME_BUCKETS: { id: TimeBucketId; label: string; minSeconds: number; maxSe
 ];
 
 const PHASES: Phase[] = ['opening', 'middlegame', 'endgame'];
+
+/** Losing, worse, equal, better, winning: the verdict a player would give a position. */
+function verdictOf(winChance: number): number {
+  if (winChance < 30) return 0;
+  if (winChance < 45) return 1;
+  if (winChance <= 55) return 2;
+  if (winChance <= 70) return 3;
+  return 4;
+}
 
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
 const pct1 = (fraction: number) => `${round(fraction * 100, 1)}%`;
@@ -364,12 +375,22 @@ export function buildReport(games: AnalyzedGame[], options: ReportOptions = {}):
       blundersPer100: list.length > 0 ? round((blunders / list.length) * 100, 2) : null,
     };
   });
+  // Average accuracy hides rare disasters, so when there are enough blunders to compare,
+  // the phase with the highest blunder rate is the weakest; otherwise the least accurate one.
   const rankedPhases = phaseStats.filter((p) => p.moves >= 40 && p.accuracy !== null);
+  const totalPhaseBlunders = rankedPhases.reduce((sum, p) => sum + p.blunders, 0);
+  const phaseBasis: PhaseSection['basis'] =
+    rankedPhases.length < 2 ? null : totalPhaseBlunders >= 8 ? 'blunders' : 'accuracy';
   const weakestPhase =
-    rankedPhases.length >= 2 ? [...rankedPhases].sort((a, b) => a.accuracy! - b.accuracy!)[0]! : null;
+    phaseBasis === 'blunders'
+      ? [...rankedPhases].sort((a, b) => b.blundersPer100! - a.blundersPer100!)[0]!
+      : phaseBasis === 'accuracy'
+        ? [...rankedPhases].sort((a, b) => a.accuracy! - b.accuracy!)[0]!
+        : null;
   const phases: PhaseSection = {
     phases: phaseStats,
     weakest: weakestPhase?.phase ?? null,
+    basis: phaseBasis,
     examples: weakestPhase
       ? topMoments(
           allOwnMoves.filter(({ move }) => move.phase === weakestPhase.phase && move.label === 'blunder'),
@@ -420,7 +441,8 @@ export function buildReport(games: AnalyzedGame[], options: ReportOptions = {}):
     interval: lostPositions > 0 ? wilsonInterval(saved, lostPositions) : null,
   };
 
-  // Missed chances: the opponent's move handed you a big swing and your reply gave it back.
+  // Missed chances: the opponent's move changed the verdict in your favour (say, from equal to
+  // winning) and your reply changed it straight back. Swings inside one verdict don't count.
   const missed: { game: AnalyzedGame; move: AnalyzedMove }[] = [];
   for (const game of finished) {
     game.moves.forEach((move, index) => {
@@ -429,7 +451,9 @@ export function buildReport(games: AnalyzedGame[], options: ReportOptions = {}):
       const beforeOpponent = winPercent(previous.evalBefore, game.playerColor);
       const gained = move.winBefore - beforeOpponent;
       const givenBack = move.winBefore - move.winAfter;
-      if (gained >= opts.missedChanceSwing && givenBack >= opts.missedChanceSwing) missed.push({ game, move });
+      if (gained < opts.missedChanceSwing || givenBack < opts.missedChanceSwing) return;
+      const verdictBefore = verdictOf(beforeOpponent);
+      if (verdictOf(move.winBefore) > verdictBefore && verdictOf(move.winAfter) <= verdictBefore) missed.push({ game, move });
     });
   }
   const missedChances: MissedChanceSection = {
@@ -504,17 +528,33 @@ function buildHeadlines(input: {
   if (phases.weakest) {
     const ranked = phases.phases.filter((p) => p.moves >= 40 && p.accuracy !== null);
     const weakest = ranked.find((p) => p.phase === phases.weakest)!;
-    const best = [...ranked].sort((a, b) => b.accuracy! - a.accuracy!)[0]!;
-    const gap = best.accuracy! - weakest.accuracy!;
-    if (gap >= 4) {
-      const name = weakest.phase === 'middlegame' ? 'The middlegame' : `The ${weakest.phase}`;
-      headlines.push({
-        id: `phase:${weakest.phase}`,
-        section: 'phases',
-        severity: round(gap / 2, 2),
-        title: `${name} is your weakest phase`,
-        detail: `Your accuracy is ${weakest.accuracy}% in the ${weakest.phase}, against ${best.accuracy}% in the ${best.phase}.`,
-      });
+    const title = `The ${weakest.phase} is your weakest phase`;
+    if (phases.basis === 'blunders') {
+      // Openings are partly memorised, so a later phase is compared with the other later phase.
+      const others = ranked.filter((p) => p.phase !== weakest.phase && (weakest.phase === 'opening' || p.phase !== 'opening'));
+      const comparison = [...others].sort((a, b) => a.blundersPer100! - b.blundersPer100!)[0];
+      const ratio = comparison ? weakest.blundersPer100! / Math.max(comparison.blundersPer100!, 0.05) : 0;
+      if (comparison && ratio >= 1.5 && weakest.blunders >= 5) {
+        headlines.push({
+          id: `phase:${weakest.phase}`,
+          section: 'phases',
+          severity: round(Math.min(10, ratio * 2.5), 2),
+          title,
+          detail: `You blunder ${weakest.blundersPer100} times per 100 moves in the ${weakest.phase}, against ${comparison.blundersPer100} in the ${comparison.phase}.`,
+        });
+      }
+    } else {
+      const best = [...ranked].sort((a, b) => b.accuracy! - a.accuracy!)[0]!;
+      const gap = best.accuracy! - weakest.accuracy!;
+      if (gap >= 4) {
+        headlines.push({
+          id: `phase:${weakest.phase}`,
+          section: 'phases',
+          severity: round(gap / 2, 2),
+          title,
+          detail: `Your accuracy is ${weakest.accuracy}% in the ${weakest.phase}, against ${best.accuracy}% in the ${best.phase}.`,
+        });
+      }
     }
   }
 
