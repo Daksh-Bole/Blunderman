@@ -62,7 +62,7 @@ export function mapChessComGame(game: ChessComGameJson): ImportedGame | null {
  */
 export async function* importChessComGames(username: string, options: ImportOptions = {}): AsyncGenerator<ImportedGame> {
   const { max = 100, since, fetch: fetchFn = fetch, userAgent = DEFAULT_USER_AGENT, signal, sleep } = options;
-  const init = { headers: { Accept: 'application/json', 'User-Agent': userAgent }, signal };
+  const init = { headers: { Accept: 'application/json', ...(userAgent ? { 'User-Agent': userAgent } : {}) }, signal };
   const user = encodeURIComponent(username.toLowerCase());
   const archivesResponse = await fetchWithRetry(fetchFn, `${CHESSCOM_BASE_URL}/player/${user}/games/archives`, init, {
     sleep,

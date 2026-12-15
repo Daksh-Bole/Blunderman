@@ -83,7 +83,7 @@ export async function* importLichessGames(username: string, options: ImportOptio
   const response = await fetchWithRetry(
     fetchFn,
     url,
-    { headers: { Accept: 'application/x-ndjson', 'User-Agent': userAgent }, signal },
+    { headers: { Accept: 'application/x-ndjson', ...(userAgent ? { 'User-Agent': userAgent } : {}) }, signal },
     { sleep },
   );
   if (!response.body) return;

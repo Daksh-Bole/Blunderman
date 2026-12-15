@@ -37,6 +37,7 @@ export interface ImportOptions {
   /** Only games played at or after this time (ms since epoch). */
   since?: number;
   fetch?: FetchLike;
+  /** Sent as User-Agent. Pass an empty string in browsers, which send their own. */
   userAgent?: string;
   signal?: AbortSignal;
   /** Injectable sleep, so retry tests don't wait. */

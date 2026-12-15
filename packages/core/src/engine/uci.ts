@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { CHECKMATED_CP, type Evaluation } from '../eval.js';
+import { goCommand, parseInfoLine, searchResult, type Analyser, type EngineResult, type InfoLine, type SearchLimits } from './protocol.js';
 
 export interface EngineOptions {
   /** Path to a UCI engine binary, e.g. /usr/games/stockfish. */
@@ -12,60 +12,10 @@ export interface EngineOptions {
   searchTimeoutMs?: number;
 }
 
-export interface SearchLimits {
-  nodes?: number;
-  depth?: number;
-  movetimeMs?: number;
-}
-
-export interface EngineResult {
-  /** From White's point of view. */
-  evaluation: Evaluation;
-  bestUci: string | null;
-  pv: string[];
-  depth: number;
-  nodes: number;
-}
-
-/** Anything that can analyse a position: the real engine or a test double. */
-export interface Analyser {
-  analyse(fen: string, limits: SearchLimits): Promise<EngineResult>;
-  quit(): Promise<void>;
-}
-
 interface Waiter {
   match: (line: string) => boolean;
   resolve: (line: string) => void;
   reject: (error: Error) => void;
-}
-
-export interface InfoLine {
-  cp?: number;
-  mate?: number;
-  depth?: number;
-  nodes?: number;
-  pv?: string[];
-}
-
-/** Reads the last complete score from an `info` line, in the side-to-move's view. */
-export function parseInfoLine(line: string): InfoLine | null {
-  if (!line.startsWith('info ') || !line.includes(' score ')) return null;
-  if (line.includes(' lowerbound') || line.includes(' upperbound')) return null;
-  const tokens = line.split(/\s+/);
-  const out: InfoLine = {};
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    const next = tokens[i + 1];
-    if (token === 'depth' && next) out.depth = Number(next);
-    else if (token === 'nodes' && next) out.nodes = Number(next);
-    else if (token === 'score' && next === 'cp') out.cp = Number(tokens[i + 2]);
-    else if (token === 'score' && next === 'mate') out.mate = Number(tokens[i + 2]);
-    else if (token === 'pv') {
-      out.pv = tokens.slice(i + 1);
-      break;
-    }
-  }
-  return out;
 }
 
 /** A Stockfish (or any UCI engine) process, used for one search at a time. */
@@ -153,31 +103,9 @@ export class UciEngine implements Analyser {
   private async search(fen: string, limits: SearchLimits): Promise<EngineResult> {
     this.lastInfo = null;
     this.send(`position fen ${fen}`);
-    const go = ['go'];
-    if (limits.nodes) go.push('nodes', String(limits.nodes));
-    if (limits.depth) go.push('depth', String(limits.depth));
-    if (limits.movetimeMs) go.push('movetime', String(limits.movetimeMs));
-    if (go.length === 1) go.push('depth', '12');
-    this.send(go.join(' '));
+    this.send(goCommand(limits));
     const bestLine = await this.waitFor((line) => line.startsWith('bestmove'), this.options.searchTimeoutMs ?? 60_000);
-    const best = bestLine.split(/\s+/)[1];
-    const info: InfoLine = this.lastInfo ?? {};
-    const whiteToMove = fen.split(' ')[1] !== 'b';
-    const sign = whiteToMove ? 1 : -1;
-    let evaluation: Evaluation;
-    if (info.mate !== undefined) {
-      // "mate 0" means the side to move is already checkmated.
-      evaluation = info.mate === 0 ? { cp: sign * -CHECKMATED_CP, mate: null } : { cp: null, mate: sign * info.mate };
-    } else {
-      evaluation = { cp: sign * (info.cp ?? 0), mate: null };
-    }
-    return {
-      evaluation,
-      bestUci: best && best !== '(none)' ? best : null,
-      pv: info.pv ?? [],
-      depth: info.depth ?? 0,
-      nodes: info.nodes ?? 0,
-    };
+    return searchResult(fen, bestLine, this.lastInfo);
   }
 
   async newGame(): Promise<void> {

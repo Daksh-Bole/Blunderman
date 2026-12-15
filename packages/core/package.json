@@ -10,9 +10,12 @@
       "default": "./dist/index.js"
     },
     "./scoresheet": {
-      "development": "./src/scoresheet.ts",
       "types": "./dist/scoresheet.d.ts",
       "default": "./dist/scoresheet.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     }
   },
   "files": [

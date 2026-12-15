@@ -3,7 +3,7 @@ import { analyzeMoves, type AnalyzedMove, type PositionEval } from '../analysis.
 import { CHECKMATED_CP } from '../eval.js';
 import { positionKey, type ParsedGame } from '../game.js';
 import type { EvalCache } from './cache.js';
-import type { SearchLimits } from './uci.js';
+import type { SearchLimits } from './protocol.js';
 
 export interface PositionAnalyser {
   analyse(
