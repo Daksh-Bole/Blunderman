@@ -1,0 +1,23 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { ReportView } from '@/components/ReportView';
+import type { ReportPlatform } from '@/lib/api';
+
+const PLATFORMS: ReportPlatform[] = ['lichess', 'chesscom', 'demo'];
+
+interface Props {
+  params: Promise<{ platform: string; username: string }>;
+  searchParams: Promise<{ job?: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { username } = await params;
+  return { title: `${decodeURIComponent(username)}'s report` };
+}
+
+export default async function ReportPage({ params, searchParams }: Props) {
+  const { platform, username } = await params;
+  const { job } = await searchParams;
+  if (!PLATFORMS.includes(platform as ReportPlatform)) notFound();
+  return <ReportView platform={platform as ReportPlatform} username={decodeURIComponent(username)} jobId={job ?? null} />;
+}

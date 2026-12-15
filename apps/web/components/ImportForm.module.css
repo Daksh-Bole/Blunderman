@@ -1,0 +1,31 @@
+.form {
+  display: grid;
+  gap: 12px;
+  max-width: 34rem;
+}
+
+.switch {
+  justify-self: start;
+  margin: 0;
+  border: 0;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.row button {
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .row {
+    flex-direction: column;
+  }
+}

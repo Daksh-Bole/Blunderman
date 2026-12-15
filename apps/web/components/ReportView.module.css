@@ -1,0 +1,120 @@
+.report {
+  padding-top: 32px;
+}
+
+.header {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 28px;
+}
+
+.source {
+  color: var(--muted);
+}
+
+.empty {
+  display: grid;
+  gap: 18px;
+  padding: 24px 0 56px;
+}
+
+.summary {
+  display: grid;
+  gap: 24px;
+  padding-bottom: 48px;
+}
+
+.sample {
+  font-size: var(--step-1);
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 0;
+}
+
+.figures div {
+  display: grid;
+  gap: 2px;
+}
+
+.figures dt {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+.figures dd {
+  margin: 0;
+  color: var(--black);
+  font-size: var(--step-4);
+  font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1;
+}
+
+.refresh {
+  max-width: 34rem;
+}
+
+.findings {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding-left: 1.6em;
+  max-width: 46rem;
+}
+
+.findings li {
+  padding-left: 6px;
+}
+
+.findings li::marker {
+  color: var(--blunder);
+  font-size: var(--step-2);
+  font-weight: 800;
+  font-stretch: 125%;
+}
+
+.findings h3 {
+  font-size: var(--step-3);
+  font-stretch: 108%;
+  margin-bottom: 6px;
+}
+
+.findings p {
+  margin-bottom: 6px;
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.scoreCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.verdict {
+  color: var(--muted);
+  font-size: var(--step--1);
+}
+
+:global(tr.flagged) .verdict {
+  color: var(--blunder);
+  font-weight: 600;
+}
+
+.openingCell {
+  max-width: 22rem;
+}
+
+.subhead {
+  margin-top: 8px;
+}
+
+.more {
+  margin-top: 20px;
+}

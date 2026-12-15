@@ -1,0 +1,27 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 32px 28px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.board {
+  margin-bottom: 6px;
+}
+
+.caption {
+  color: var(--black);
+  font-weight: 620;
+}
+
+.best {
+  color: var(--best);
+}

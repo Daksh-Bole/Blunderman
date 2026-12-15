@@ -1,0 +1,60 @@
+.scoreBar {
+  display: block;
+}
+
+.figure {
+  margin: 0;
+  max-width: 44rem;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.axis {
+  fill: var(--black);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tick {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.phases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  max-width: 52rem;
+}
+
+.phase {
+  display: grid;
+  gap: 6px;
+}
+
+.phaseName {
+  color: var(--black);
+  font-size: var(--step-2);
+  font-weight: 700;
+  font-stretch: 112%;
+}
+
+.phaseTrack {
+  height: 8px;
+  background: var(--field);
+}
+
+.phaseBar {
+  height: 100%;
+}
+
+@media (max-width: 640px) {
+  .phases {
+    grid-template-columns: 1fr;
+  }
+}

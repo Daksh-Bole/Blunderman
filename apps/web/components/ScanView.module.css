@@ -1,0 +1,40 @@
+.scan {
+  display: grid;
+  gap: 40px;
+  padding-top: 40px;
+}
+
+.header {
+  display: grid;
+  gap: 14px;
+}
+
+.pitch {
+  font-size: var(--step-1);
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+  max-width: 44rem;
+  padding-top: 40px;
+  border-top: 1px solid var(--rule);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.fields > div {
+  display: grid;
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,79 @@
+.hero {
+  display: grid;
+  gap: 48px;
+  padding: 56px 0 72px;
+}
+
+.intro {
+  display: grid;
+  gap: 24px;
+  max-width: 50rem;
+}
+
+.pitch {
+  font-size: var(--step-2);
+  line-height: 1.45;
+  max-width: 38rem;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.fieldNote {
+  color: var(--muted);
+  max-width: 44rem;
+}
+
+.findings {
+  display: grid;
+  gap: 28px;
+  padding: 56px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.item dt {
+  color: var(--black);
+  font-size: var(--step-2);
+  font-weight: 700;
+  font-stretch: 110%;
+  line-height: 1.2;
+}
+
+.item dd {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.example {
+  color: var(--muted);
+}
+
+.otb {
+  display: grid;
+  gap: 18px;
+  padding: 56px 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 720px) {
+  .item {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
