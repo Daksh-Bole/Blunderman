@@ -6,7 +6,10 @@ import type { EvalCache } from './cache.js';
 import type { SearchLimits } from './uci.js';
 
 export interface PositionAnalyser {
-  analyse(fen: string, limits: SearchLimits): Promise<{ evaluation: PositionEval['evaluation']; bestUci: string | null; depth: number; nodes: number }>;
+  analyse(
+    fen: string,
+    limits: SearchLimits,
+  ): Promise<{ evaluation: PositionEval['evaluation']; bestUci: string | null; depth: number; nodes: number; pv?: string[] }>;
 }
 
 export interface EvaluateOptions {

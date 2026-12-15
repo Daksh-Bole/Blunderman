@@ -2,7 +2,7 @@ import type { GameResult } from '../game.js';
 import type { TimeControl } from '../pgn.js';
 
 export type Platform = 'lichess' | 'chesscom';
-export type GameSource = Platform | 'scan';
+export type GameSource = Platform | 'scan' | 'demo';
 
 export type Speed = 'ultraBullet' | 'bullet' | 'blitz' | 'rapid' | 'classical' | 'correspondence' | 'daily' | 'unknown';
 
