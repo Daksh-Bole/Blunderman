@@ -28,6 +28,18 @@ def test_make_legal_keeps_one_king_and_moves_pawns_off_the_back_rank():
     assert len(notes) == 2
 
 
+def test_make_legal_never_puts_both_missing_kings_on_one_square():
+    # No square looks like a king, and the same square is the likeliest king of either colour.
+    probs = np.full((64, len(CLASSES)), 0.01)
+    probs[:, 0] = 0.9
+    probs[9, CLASSES.index("wK")] = probs[9, CLASSES.index("bK")] = 0.05
+    classes = probs.argmax(axis=1)
+    fixed, notes = _make_legal(probs, classes)
+    kings = {int(i): CLASSES[c] for i, c in enumerate(fixed) if CLASSES[c] in ("wK", "bK")}
+    assert sorted(kings.values()) == ["bK", "wK"]
+    assert len(notes) == 2
+
+
 def test_recognizes_a_rendered_position(needs_model):
     board = chess.Board("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
     result = BoardRecognizer().recognize(svg_board(board, size=400))

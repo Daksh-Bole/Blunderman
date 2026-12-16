@@ -107,7 +107,10 @@ def _make_legal(probs: np.ndarray, classes: np.ndarray) -> tuple[np.ndarray, lis
     for king, name in ((CLASSES.index("wK"), "White"), (CLASSES.index("bK"), "Black")):
         found = np.where(classes == king)[0]
         if len(found) == 0:
-            best = int(np.argmax(probs[:, king]))
+            # Never on top of the other king, which a board with no clear kings would otherwise invite.
+            scores = probs[:, king].copy()
+            scores[np.isin(classes, [CLASSES.index("wK"), CLASSES.index("bK")])] = -1
+            best = int(np.argmax(scores))
             classes[best] = king
             fixes.append(f"No {name.lower()} king was clear; placed it on {SQUARE_NAMES[best]}.")
         elif len(found) > 1:

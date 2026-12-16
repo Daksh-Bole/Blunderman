@@ -55,6 +55,22 @@ describe('board reading in TypeScript', () => {
     expect(worst).toBeLessThan(0.02);
   });
 
+  it('puts both kings on different squares when it cannot see either', () => {
+    // A bare board: the network sees no kings, so both are placed by probability.
+    const size = 400;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const light = (Math.floor(x / 50) + Math.floor(y / 50)) % 2 === 0;
+        data.set(light ? [240, 217, 181, 255] : [181, 136, 99, 255], (y * size + x) * 4);
+      }
+    }
+    const result = recognizeBoard(net, { width: size, height: size, data });
+    const kings = result.squares.filter((s) => s.piece === 'wK' || s.piece === 'bK');
+    expect(kings.map((s) => s.piece).sort()).toEqual(['bK', 'wK']);
+    expect(new Set(kings.map((s) => s.square)).size).toBe(2);
+  });
+
   it.each(cases)('reads the same position in $name', ({ fixture, image }) => {
     const result = recognizeBoard(net, image);
     expect(result.flipped).toBe(fixture.flipped);

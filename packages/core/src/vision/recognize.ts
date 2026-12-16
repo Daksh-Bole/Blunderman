@@ -110,7 +110,8 @@ function makeLegal(probs: number[][], classes: number[]): string[] {
   ] as const) {
     const found = classes.flatMap((cls, index) => (cls === king ? [index] : []));
     if (found.length === 0) {
-      const best = argmax(probs.map((p) => p[king]!));
+      // Never on top of the other king, which a board with no clear kings would otherwise invite.
+      const best = argmax(probs.map((p, index) => (classes[index] === W_KING || classes[index] === B_KING ? -1 : p[king]!)));
       classes[best] = king;
       fixes.push(`No ${name} king was clear; placed it on ${SQUARE_NAMES[best]}.`);
     } else if (found.length > 1) {

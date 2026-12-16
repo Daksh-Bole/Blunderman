@@ -20,7 +20,7 @@ Every number below was measured in this repository; the commands to reproduce th
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
 | Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 98.4% and 94.4% after decoding |
-| Tests | 121 automated tests: 89 core (20 of them hold the browser's board reader to the Python service), 7 end-to-end against real Postgres, Redis and Stockfish, 25 vision |
+| Tests | 123 automated tests: 90 core (20 of them hold the browser's board reader to the Python service), 7 end-to-end against real Postgres, Redis and Stockfish, 26 vision |
 
 ## What the report shows
 
