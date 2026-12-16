@@ -4,7 +4,7 @@
 
 Over-the-board players get the same report. Photograph or screenshot a board to read the position, or type the moves from a paper scoresheet, mistakes and all: a decoder that knows the rules of chess fixes the misread moves and turns them into a legal game.
 
-**Try it: [blunderman.vercel.app](https://blunderman.vercel.app).** The online demo has no backend at all, so it costs nothing to host: enter a Lichess or Chess.com username and your browser downloads the games straight from the site, analyses them with Stockfish compiled to WebAssembly in Web Workers, and keeps the report in the browser. The [sample report](https://blunderman.vercel.app/report/demo/sample) and the [scoresheet checker](https://blunderman.vercel.app/scan) work there too. Reading positions from pictures needs the vision service, so run Blunderman on your computer for that ([below](#running-it-locally)).
+**Try it: [blunderman.vercel.app](https://blunderman.vercel.app).** The online demo has no backend at all, so it costs nothing to host: enter a Lichess or Chess.com username and your browser downloads the games straight from the site, analyses them with Stockfish compiled to WebAssembly in Web Workers, and keeps the report in the browser. The [board scanner and scoresheet checker](https://blunderman.vercel.app/scan) run in the browser too, and so does the [sample report](https://blunderman.vercel.app/report/demo/sample). Only photos of a real board need the vision service, so run Blunderman on your computer for those ([below](#running-it-locally)).
 
 ![The Blunderman landing page: a real analysed game drawn as a black and white win-chance field, with the blunder marked in red](docs/screenshots/home.png)
 
@@ -20,7 +20,7 @@ Every number below was measured in this repository; the commands to reproduce th
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
 | Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 98.4% and 94.4% after decoding |
-| Tests | 101 automated tests: 69 core, 7 end-to-end against real Postgres, Redis and Stockfish, 25 vision |
+| Tests | 121 automated tests: 89 core (20 of them hold the browser's board reader to the Python service), 7 end-to-end against real Postgres, Redis and Stockfish, 25 vision |
 
 ## What the report shows
 
@@ -72,6 +72,8 @@ flowchart LR
 4. **Watch.** Progress streams to the browser over server-sent events while the job runs.
 
 **In the browser.** The online demo runs the same pipeline with no server. `packages/core` has a browser entry point (everything except the Node engine process), the page fetches games from Lichess and Chess.com directly (both APIs allow cross-origin requests), and Stockfish 19's lite single-threaded WebAssembly build runs in one Web Worker per CPU core, behind the same engine pool and UCI parsing the server uses. It searches 20,000 nodes per position instead of 40,000, as WebAssembly is slower than native code. Results go to IndexedDB, including a position cache, so analysing again only searches new positions. The engine files are GPL-licensed; see `apps/web/public/stockfish/README.txt`.
+
+Screenshots are read in the browser by a TypeScript port of the vision service (`packages/core/src/vision`): the same board finder, and the square network's forward pass written out in plain TypeScript, with no ML runtime. `python -m blunderman_vision.export_web` writes the network's weights for it (650 KB) and test pictures with the Python service's answers; on those pictures the port finds the same boards and positions, with square probabilities within 0.00001 of ONNX Runtime's. It reads a board in about 1.5 s in a Web Worker on a 2-core machine.
 
 ### Board recognition
 
@@ -155,6 +157,10 @@ python -m blunderman_vision.evaluate --boards 300
 
 # scoresheet decoder on simulated recognizer errors
 python -m blunderman_vision.simulate
+
+# weights and test pictures for the browser's board reader, then the parity tests
+python -m blunderman_vision.export_web --fixtures 6
+cd ../.. && npm test -w @blunderman/core
 ```
 
 The browser timing is the time from opening https://blunderman.vercel.app/report/lichess/DrNykterstein?analyse=1 to the finished report, with an empty position cache.

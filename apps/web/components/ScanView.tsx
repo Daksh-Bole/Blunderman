@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError, api, postJson, type Platform, type PositionAnalysis } from '@/lib/api';
 import { DEMO_MODE } from '@/lib/demo';
+import { analysePositionInBrowser } from '@/lib/local/position';
+import { scanPictureInBrowser } from '@/lib/vision/scan';
 import { Board } from './Board';
 import { DemoNote } from './DemoNote';
 import styles from './ScanView.module.css';
@@ -89,33 +91,12 @@ export function ScanView() {
   );
 }
 
+/** The online demo has no vision service or engine server, so it reads pictures and analyses positions in the browser. */
 function BoardScanner() {
-  if (DEMO_MODE) return <BoardScannerPreview />;
-  return <LiveBoardScanner />;
+  return <LiveBoardScanner inBrowser={DEMO_MODE} />;
 }
 
-/** The online demo has no vision service, so it shows what a scan looks like instead. */
-function BoardScannerPreview() {
-  return (
-    <section className={styles.section} aria-labelledby="scan-board">
-      <h2 id="scan-board">Read a position from a picture</h2>
-      <DemoNote showSample={false}>
-        Reading boards from pictures needs Blunderman&apos;s vision service, which this online demo doesn&apos;t run. Here is a screenshot of a
-        scan: the board was read square by square, and the hard-to-read squares are outlined for you to check.
-      </DemoNote>
-      <figure className={styles.preview}>
-        <img
-          src="/screens/scan-board.webp"
-          width={1072}
-          height={816}
-          alt="A chess screenshot read into an editable board, with the best move from Stockfish drawn as a green arrow"
-        />
-      </figure>
-    </section>
-  );
-}
-
-function LiveBoardScanner() {
+function LiveBoardScanner({ inBrowser }: { inBrowser: boolean }) {
   const [scan, setScan] = useState<BoardScan | null>(null);
   const [placement, setPlacement] = useState<Record<string, string>>({});
   const [turn, setTurn] = useState<'w' | 'b'>('w');
@@ -132,11 +113,16 @@ function LiveBoardScanner() {
     setBusy('reading');
     setError(null);
     setAnalysis(null);
-    const form = new FormData();
-    form.append('image', file);
-    form.append('mode', mode);
     try {
-      const result = await api<BoardScan>('/api/scans/board', { method: 'POST', body: form });
+      let result: BoardScan;
+      if (inBrowser) {
+        result = { ...(await scanPictureInBrowser(file)), mode: 'screenshot' };
+      } else {
+        const form = new FormData();
+        form.append('image', file);
+        form.append('mode', mode);
+        result = await api<BoardScan>('/api/scans/board', { method: 'POST', body: form });
+      }
       setScan(result);
       setPlacement(readPlacement(result.placement));
       setFlipped(result.flipped);
@@ -163,7 +149,8 @@ function LiveBoardScanner() {
     setBusy('analysing');
     setError(null);
     try {
-      setAnalysis(await postJson<PositionAnalysis>('/api/positions/analyse', { fen: writeFen(placement, turn) }));
+      const position = writeFen(placement, turn);
+      setAnalysis(inBrowser ? await analysePositionInBrowser(position) : await postJson<PositionAnalysis>('/api/positions/analyse', { fen: position }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -178,18 +165,27 @@ function LiveBoardScanner() {
   return (
     <section className={styles.section} aria-labelledby="scan-board">
       <h2 id="scan-board">Read a position from a picture</h2>
-      <p className={styles.lead}>
-        Screenshots from any chess site work best. Photos of a real board are experimental: the board is flattened automatically, but expect to fix a
-        few squares.
-      </p>
+      {inBrowser ? (
+        <p className={styles.lead}>
+          Screenshots from any chess site. The picture is read here in your browser and never uploaded. Photos of a real board need Blunderman&apos;s
+          vision service, so they work when you run it on your computer.
+        </p>
+      ) : (
+        <p className={styles.lead}>
+          Screenshots from any chess site work best. Photos of a real board are experimental: the board is flattened automatically, but expect to fix a
+          few squares.
+        </p>
+      )}
       <div className={styles.uploadRow}>
-        <fieldset className="switch">
-          <legend className="visually-hidden">Picture type</legend>
-          <input type="radio" id="mode-auto" name="mode" checked={mode === 'auto'} onChange={() => setMode('auto')} />
-          <label htmlFor="mode-auto">Screenshot</label>
-          <input type="radio" id="mode-photo" name="mode" checked={mode === 'photo'} onChange={() => setMode('photo')} />
-          <label htmlFor="mode-photo">Photo of a board</label>
-        </fieldset>
+        {!inBrowser && (
+          <fieldset className="switch">
+            <legend className="visually-hidden">Picture type</legend>
+            <input type="radio" id="mode-auto" name="mode" checked={mode === 'auto'} onChange={() => setMode('auto')} />
+            <label htmlFor="mode-auto">Screenshot</label>
+            <input type="radio" id="mode-photo" name="mode" checked={mode === 'photo'} onChange={() => setMode('photo')} />
+            <label htmlFor="mode-photo">Photo of a board</label>
+          </fieldset>
+        )}
         <label className={`button ${styles.fileButton}`}>
           {busy === 'reading' ? 'Reading the board…' : 'Choose a picture'}
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={busy !== null} className="visually-hidden" />
