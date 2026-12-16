@@ -20,6 +20,10 @@
     "./vision": {
       "types": "./dist/vision/index.d.ts",
       "default": "./dist/vision/index.js"
+    },
+    "./scope": {
+      "types": "./dist/scope.d.ts",
+      "default": "./dist/scope.js"
     }
   },
   "files": [

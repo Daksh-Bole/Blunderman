@@ -18,3 +18,4 @@ export * from './engine/pool.js';
 export * from './engine/cache.js';
 export * from './engine/evaluate.js';
 export * from './scoresheet.js';
+export * from './scope.js';
