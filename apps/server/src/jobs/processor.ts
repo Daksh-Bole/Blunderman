@@ -1,5 +1,7 @@
 import {
   accuracyFromMoves,
+  coverageAfterDownload,
+  scopeRequest,
   analyseGame,
   buildReport,
   extractPuzzles,
@@ -47,10 +49,14 @@ export async function processJob(
   if (data.kind === 'import') {
     await onProgress({ stage: 'importing', imported, analysed: 0, total: 0 });
     const latest = await repo.latestPlayedAt(player.id, data.platform);
-    const since = latest ? latest.getTime() + 1000 : undefined;
+    const coverage = await repo.getCoverage(player.id);
+    const request = data.scope ? scopeRequest(data.scope) : { max: data.max, since: latest ? latest.getTime() + 1000 : undefined };
+    const since = request.since;
     const importer = importers[data.platform];
+    const downloaded: ImportedGame[] = [];
     let batch: ImportedGame[] = [];
-    for await (const game of importer(data.username, { max: data.max, since })) {
+    for await (const game of importer(data.username, request)) {
+      downloaded.push(game);
       batch.push(game);
       if (batch.length >= IMPORT_BATCH) {
         imported += await repo.insertGames(player.id, data.username, batch);
@@ -59,6 +65,7 @@ export async function processJob(
       }
     }
     imported += await repo.insertGames(player.id, data.username, batch);
+    await repo.setCoverage(player.id, coverageAfterDownload(coverage, latest?.getTime() ?? null, downloaded, request));
     await repo.markImported(player.id);
     log('imported games', { player: player.username, imported, since });
   }

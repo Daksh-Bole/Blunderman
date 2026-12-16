@@ -1,6 +1,8 @@
 import pg from 'pg';
 import {
+  NO_COVERAGE,
   scoreFor,
+  type HistoryCoverage,
   type AnalyzedGame,
   type AnalyzedMove,
   type Color,
@@ -155,6 +157,33 @@ export class Repository {
 
   async markImported(playerId: number): Promise<void> {
     await this.pool.query('update players set last_import_at = now() where id = $1', [playerId]);
+  }
+
+  async getCoverage(playerId: number): Promise<HistoryCoverage> {
+    const { rows } = await this.pool.query<{ covered_since: Date | null; history_complete: boolean }>(
+      'select covered_since, history_complete from players where id = $1',
+      [playerId],
+    );
+    const row = rows[0];
+    if (!row) return NO_COVERAGE;
+    return { complete: row.history_complete, since: row.history_complete ? 0 : (row.covered_since?.getTime() ?? null) };
+  }
+
+  async setCoverage(playerId: number, coverage: HistoryCoverage): Promise<void> {
+    await this.pool.query('update players set covered_since = $2, history_complete = $3 where id = $1', [
+      playerId,
+      coverage.since === null ? null : new Date(coverage.since),
+      coverage.complete,
+    ]);
+  }
+
+  /** When each stored game was played, newest first. */
+  async gameTimes(playerId: number): Promise<{ playedAt: Date }[]> {
+    const { rows } = await this.pool.query<{ played_at: Date }>(
+      'select played_at from games where player_id = $1 and played_at is not null order by played_at desc',
+      [playerId],
+    );
+    return rows.map((row) => ({ playedAt: row.played_at }));
   }
 
   /** Newest game already stored from this source, so the next import only asks for newer ones. */

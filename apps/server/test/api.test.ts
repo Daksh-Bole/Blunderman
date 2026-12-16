@@ -140,6 +140,26 @@ describe.skipIf(!enabled)('API and worker against Postgres, Redis and Stockfish'
     expect(importerCalls.at(-1)!.since).toBeGreaterThan(0);
   });
 
+  it('builds the report for a setting, and imports what a setting needs', async () => {
+    // Twelve games came back when 100 were asked for, so the whole history is stored.
+    const report = (await app.inject({ method: 'GET', url: '/api/players/lichess/sample/report?scope=last500' })).json();
+    expect(report.scope).toEqual({ id: 'last500', covered: true, games: 12 });
+    expect(report.report.overall.games).toBe(12);
+    const games = (await app.inject({ method: 'GET', url: '/api/players/lichess/sample/games?scope=last100&limit=500' })).json();
+    expect(games.total).toBe(12);
+    const { puzzles } = (await app.inject({ method: 'GET', url: '/api/players/lichess/sample/puzzles?scope=last100' })).json();
+    expect(Array.isArray(puzzles)).toBe(true);
+    const bad = await app.inject({ method: 'GET', url: '/api/players/lichess/sample/report?scope=last1000' });
+    expect(bad.statusCode).toBe(400);
+
+    const response = await app.inject({ method: 'POST', url: '/api/imports', payload: { platform: 'lichess', username: 'sample', scope: 'last500' } });
+    expect(response.statusCode).toBe(202);
+    await waitFor(response.json().jobId);
+    // A setting downloads its whole range, not only games newer than the last import.
+    expect(importerCalls.at(-1)).toMatchObject({ max: 500 });
+    expect(importerCalls.at(-1)!.since).toBeUndefined();
+  });
+
   it('accepts a game entered from an over-the-board scoresheet', async () => {
     const bad = await app.inject({ method: 'POST', url: '/api/players/lichess/sample/games/pgn', payload: { pgn: '1. e4 e5 2. Ke3', color: 'w' } });
     expect(bad.statusCode).toBe(400);

@@ -1,10 +1,18 @@
 import { Queue, QueueEvents } from 'bullmq';
-import type { Platform } from '@blunderman/core';
+import type { Platform, ReportScope } from '@blunderman/core';
 
 export const QUEUE_NAME = 'analysis';
 
 export type JobData =
-  | { kind: 'import'; playerId: number; platform: Platform; username: string; max: number }
+  | {
+      kind: 'import';
+      playerId: number;
+      platform: Platform;
+      username: string;
+      max: number;
+      /** Import everything a report setting needs (last 100 or 500 games, last three months) instead of only new games. */
+      scope?: ReportScope;
+    }
   | { kind: 'analyse'; playerId: number };
 
 export type JobStage = 'queued' | 'importing' | 'analysing' | 'reporting' | 'done';

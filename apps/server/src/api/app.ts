@@ -6,12 +6,18 @@ import { Chess } from 'chess.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   PgnError,
+  REPORT_SCOPES,
+  buildReport,
+  coversScope,
+  extractPuzzles,
+  gamesInScope,
   parseGame,
   terminalEval,
   winPercentWhite,
   type GameResult,
   type ImportedGame,
   type PositionAnalyser,
+  type ReportScope,
 } from '@blunderman/core';
 import type { PlatformId, Repository } from '../db/repository.js';
 import type { JobData, JobResult } from '../jobs/queue.js';
@@ -32,6 +38,8 @@ export interface AppDeps {
 const USERNAME = '^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$';
 const PLATFORMS = ['lichess', 'chesscom'];
 const READ_PLATFORMS = ['lichess', 'chesscom', 'demo'];
+const SCOPES = Object.keys(REPORT_SCOPES);
+const scopeQuerySchema = { type: 'object', properties: { scope: { type: 'string', enum: SCOPES } } };
 
 interface PlayerParams {
   platform: PlatformId;
@@ -82,7 +90,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return { ok: db && redis, db, redis };
   });
 
-  app.post<{ Body: { platform: 'lichess' | 'chesscom'; username: string; max?: number } }>(
+  app.post<{ Body: { platform: 'lichess' | 'chesscom'; username: string; max?: number; scope?: ReportScope } }>(
     '/api/imports',
     {
       config: { rateLimit: { max: deps.importRateLimit ?? 10, timeWindow: '1 minute' } },
@@ -95,13 +103,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
             platform: { type: 'string', enum: PLATFORMS },
             username: { type: 'string', pattern: USERNAME },
             max: { type: 'integer', minimum: 1, maximum: deps.maxGamesPerImport },
+            scope: { type: 'string', enum: SCOPES },
           },
         },
       },
     },
     async (request, reply) => {
-      const { platform, username } = request.body;
-      const max = request.body.max ?? deps.maxGamesPerImport;
+      const { platform, username, scope } = request.body;
+      // A report setting brings its own limit: up to 500 games.
+      const max = scope ? REPORT_SCOPES[scope].max : (request.body.max ?? deps.maxGamesPerImport);
       const player = await repo.upsertPlayer(platform, username);
       const jobId = `import-${platform}-${player.username}`;
       const existing = await queue.getJob(jobId);
@@ -112,7 +122,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         }
         await existing.remove();
       }
-      await queue.add('import', { kind: 'import', playerId: player.id, platform, username: player.username, max }, { jobId });
+      await queue.add('import', { kind: 'import', playerId: player.id, platform, username: player.username, max, ...(scope ? { scope } : {}) }, { jobId });
       return reply.status(202).send({ jobId, player, alreadyRunning: false });
     },
   );
@@ -218,30 +228,48 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return { player, counts, reportGeneratedAt: stored?.generatedAt ?? null };
   });
 
-  app.get<{ Params: PlayerParams }>(
+  /** The analysed games a report setting covers, newest first. */
+  const scopedGames = async (playerId: number, scope: ReportScope) => gamesInScope(await repo.loadAnalyzedGames(playerId, 2000), scope);
+
+  app.get<{ Params: PlayerParams; Querystring: { scope?: ReportScope } }>(
     '/api/players/:platform/:username/report',
-    { schema: { params: playerParamsSchema } },
+    { schema: { params: playerParamsSchema, querystring: scopeQuerySchema } },
     async (request, reply) => {
       const player = await findPlayerOr404(request.params, reply);
       if (!player) return;
-      const stored = await repo.getReport(player.id);
-      if (!stored) return reply.status(404).send({ error: 'The report is not ready yet' });
-      return { player, report: stored.report, generatedAt: stored.generatedAt, counts: await repo.countGames(player.id) };
+      const { scope } = request.query;
+      if (!scope) {
+        // Without a setting: the report saved by the last job, over every analysed game.
+        const stored = await repo.getReport(player.id);
+        if (!stored) return reply.status(404).send({ error: 'The report is not ready yet' });
+        return { player, report: stored.report, generatedAt: stored.generatedAt, counts: await repo.countGames(player.id) };
+      }
+      const [games, coverage, times, counts] = await Promise.all([
+        scopedGames(player.id, scope),
+        repo.getCoverage(player.id),
+        repo.gameTimes(player.id),
+        repo.countGames(player.id),
+      ]);
+      const scopeInfo = { id: scope, covered: coversScope(coverage, times, scope), games: games.length };
+      if (games.length === 0) return reply.status(404).send({ error: `No analysed games for "${REPORT_SCOPES[scope].label}" yet`, scope: scopeInfo });
+      return { player, report: buildReport(games), generatedAt: new Date().toISOString(), counts, scope: scopeInfo };
     },
   );
 
-  app.get<{ Params: PlayerParams }>(
+  app.get<{ Params: PlayerParams; Querystring: { scope?: ReportScope } }>(
     '/api/players/:platform/:username/puzzles',
-    { schema: { params: playerParamsSchema } },
+    { schema: { params: playerParamsSchema, querystring: scopeQuerySchema } },
     async (request, reply) => {
       const player = await findPlayerOr404(request.params, reply);
       if (!player) return;
+      const { scope } = request.query;
+      if (scope) return { puzzles: extractPuzzles(await scopedGames(player.id, scope)) };
       const stored = await repo.getReport(player.id);
       return { puzzles: stored?.puzzles ?? [] };
     },
   );
 
-  app.get<{ Params: PlayerParams; Querystring: { limit?: number; offset?: number } }>(
+  app.get<{ Params: PlayerParams; Querystring: { limit?: number; offset?: number; scope?: ReportScope } }>(
     '/api/players/:platform/:username/games',
     {
       schema: {
@@ -249,8 +277,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         querystring: {
           type: 'object',
           properties: {
-            limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
+            limit: { type: 'integer', minimum: 1, maximum: 500, default: 50 },
             offset: { type: 'integer', minimum: 0, default: 0 },
+            scope: { type: 'string', enum: SCOPES },
           },
         },
       },
@@ -258,7 +287,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     async (request, reply) => {
       const player = await findPlayerOr404(request.params, reply);
       if (!player) return;
-      const { limit = 50, offset = 0 } = request.query;
+      const { limit = 50, offset = 0, scope } = request.query;
+      if (scope) {
+        const games = gamesInScope(await repo.listGames(player.id, 2000, 0), scope);
+        return { games: games.slice(offset, offset + limit), total: games.length };
+      }
       const [games, counts] = await Promise.all([repo.listGames(player.id, limit, offset), repo.countGames(player.id)]);
       return { games, total: counts.total };
     },

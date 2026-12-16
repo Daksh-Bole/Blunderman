@@ -90,6 +90,15 @@ create table reports (
 );
 `,
   },
+  {
+    // What is known about a player's stored history, so a report setting (last 100 or 500
+    // games, last three months) can tell whether it needs to download more games.
+    id: '002_history_coverage',
+    sql: `
+alter table players add column covered_since timestamptz;
+alter table players add column history_complete boolean not null default false;
+`,
+  },
 ];
 
 const LOCK_ID = 7_271_858;
