@@ -1,25 +1,29 @@
-import type { EvalCache, PositionEval } from '@blunderman/core/browser';
-import type { GameDetail, GameSummary, Platform, Puzzle, ReportResponse } from '@/lib/api';
+import type { EvalCache, HistoryCoverage, PositionEval } from '@blunderman/core/browser';
+import type { GameDetail, Platform, Player } from '@/lib/api';
 
 /**
- * Reports analysed in the browser live in the browser's IndexedDB: the report and its
- * game list under the player, every game's moves under the game's id, and engine
- * results under the position, so analysing again only searches new positions. When
- * IndexedDB is missing (some private windows), everything is kept in memory instead.
+ * Games analysed in the browser live in the browser's IndexedDB: per player, what is
+ * known about their history and the ids of their stored games; every game's moves under
+ * its id; and engine results under the position, so analysing again only searches new
+ * positions. Reports are built from the stored games for whichever setting is chosen.
+ * When IndexedDB is missing (some private windows), everything is kept in memory.
  */
-export interface LocalReport {
-  response: ReportResponse;
-  games: GameSummary[];
-  puzzles: Puzzle[];
+export interface LocalPlayer {
+  player: Player;
+  coverage: HistoryCoverage;
+  /** Stored games, newest first. */
+  ids: string[];
+  updatedAt: string;
 }
 
 const DB_NAME = 'blunderman';
-const DB_VERSION = 1;
-const REPORTS = 'reports';
+// Version 2 replaced saved reports with saved games, reports being built per setting.
+const DB_VERSION = 2;
+const PLAYERS = 'players';
 const GAMES = 'games';
 const POSITIONS = 'positions';
 
-const memory = { reports: new Map<string, LocalReport>(), games: new Map<string, GameDetail>(), positions: new Map<string, PositionEval>() };
+const memory = { players: new Map<string, LocalPlayer>(), games: new Map<string, GameDetail>(), positions: new Map<string, PositionEval>() };
 let opening: Promise<IDBDatabase | null> | null = null;
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -28,9 +32,14 @@ function openDb(): Promise<IDBDatabase | null> {
     try {
       if (typeof indexedDB === 'undefined') return resolve(null);
       const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = (event) => {
         const db = request.result;
-        for (const name of [REPORTS, GAMES, POSITIONS]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+        if (event.oldVersion < 2) {
+          // Version 1 kept one finished report per player and games under index-based ids.
+          if (db.objectStoreNames.contains('reports')) db.deleteObjectStore('reports');
+          if (db.objectStoreNames.contains(GAMES)) db.deleteObjectStore(GAMES);
+        }
+        for (const name of [PLAYERS, GAMES, POSITIONS]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
@@ -55,14 +64,14 @@ const result = <T>(request: IDBRequest<T>) =>
     request.onerror = () => reject(request.error ?? new Error('Could not read from this browser'));
   });
 
-export const reportKey = (platform: Platform, username: string) => `${platform}/${username.toLowerCase()}`;
+export const playerKey = (platform: Platform, username: string) => `${platform}/${username.toLowerCase()}`;
 
-export async function loadLocalReport(platform: Platform, username: string): Promise<LocalReport | null> {
-  const key = reportKey(platform, username);
+export async function loadLocalPlayer(platform: Platform, username: string): Promise<LocalPlayer | null> {
+  const key = playerKey(platform, username);
   const db = await openDb();
-  if (!db) return memory.reports.get(key) ?? null;
-  const stored = await result(db.transaction(REPORTS).objectStore(REPORTS).get(key));
-  return (stored as LocalReport | undefined) ?? null;
+  if (!db) return memory.players.get(key) ?? null;
+  const stored = await result(db.transaction(PLAYERS).objectStore(PLAYERS).get(key));
+  return (stored as LocalPlayer | undefined) ?? null;
 }
 
 export async function loadLocalGame(id: string): Promise<GameDetail | null> {
@@ -72,18 +81,27 @@ export async function loadLocalGame(id: string): Promise<GameDetail | null> {
   return (stored as GameDetail | undefined) ?? null;
 }
 
-export async function saveLocalReport(platform: Platform, username: string, report: LocalReport, details: GameDetail[]): Promise<void> {
-  const key = reportKey(platform, username);
+/** Stored games by id, in the order asked for; any that are missing are left out. */
+export async function loadLocalGames(ids: string[]): Promise<GameDetail[]> {
+  const db = await openDb();
+  if (!db) return ids.flatMap((id) => memory.games.get(id) ?? []);
+  const store = db.transaction(GAMES).objectStore(GAMES);
+  const games = await Promise.all(ids.map((id) => result(store.get(id)) as Promise<GameDetail | undefined>));
+  return games.filter((game): game is GameDetail => game !== undefined);
+}
+
+export async function saveLocalPlayer(platform: Platform, username: string, record: LocalPlayer, newGames: GameDetail[]): Promise<void> {
+  const key = playerKey(platform, username);
   const db = await openDb();
   if (!db) {
-    memory.reports.set(key, report);
-    for (const game of details) memory.games.set(String(game.id), game);
+    memory.players.set(key, record);
+    for (const game of newGames) memory.games.set(String(game.id), game);
     return;
   }
-  const tx = db.transaction([REPORTS, GAMES], 'readwrite');
-  tx.objectStore(REPORTS).put(report, key);
+  const tx = db.transaction([PLAYERS, GAMES], 'readwrite');
+  tx.objectStore(PLAYERS).put(record, key);
   const games = tx.objectStore(GAMES);
-  for (const game of details) games.put(game, String(game.id));
+  for (const game of newGames) games.put(game, String(game.id));
   await done(tx);
 }
 

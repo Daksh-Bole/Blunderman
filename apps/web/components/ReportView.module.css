@@ -118,3 +118,19 @@
 .more {
   margin-top: 20px;
 }
+
+.scopes {
+  margin-top: 16px;
+}
+
+.incomplete {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  max-width: var(--measure);
+  margin: 4px 0 20px;
+}
+
+.incomplete p {
+  margin: 0;
+}

@@ -1,23 +1,38 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { postJson, type Platform } from '@/lib/api';
 import { DEMO_MODE } from '@/lib/demo';
+import { DEFAULT_SCOPE, rememberScope, rememberedScope, scopeDescription, type ReportScope } from '@/lib/scope';
+import { ScopePicker } from './ScopePicker';
 import styles from './ImportForm.module.css';
 
 interface ImportFormProps {
   defaultPlatform?: Platform;
   defaultUsername?: string;
+  /** Which games to analyse; without one, the setting chosen last time in this browser. */
+  defaultScope?: ReportScope;
   submitLabel?: string;
 }
 
-export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', submitLabel = 'Analyse my games' }: ImportFormProps) {
+export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', defaultScope, submitLabel = 'Analyse my games' }: ImportFormProps) {
   const router = useRouter();
   const [platform, setPlatform] = useState<Platform>(defaultPlatform);
   const [username, setUsername] = useState(defaultUsername);
+  const [scope, setScope] = useState<ReportScope>(defaultScope ?? DEFAULT_SCOPE);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Read after the first render: the server can't see this browser's storage.
+  useEffect(() => {
+    if (!defaultScope) setScope(rememberedScope());
+  }, [defaultScope]);
+
+  const chooseScope = (next: ReportScope) => {
+    setScope(next);
+    rememberScope(next);
+  };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -29,7 +44,7 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
     if (DEMO_MODE) {
       // The online demo has no server: the report page analyses the games in the browser.
       setError(null);
-      router.push(`/report/${platform}/${encodeURIComponent(name)}?analyse=1`);
+      router.push(`/report/${platform}/${encodeURIComponent(name)}?analyse=1&scope=${scope}`);
       return;
     }
     setBusy(true);
@@ -38,8 +53,9 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
       const { jobId, player } = await postJson<{ jobId: string; player: { username: string } }>('/api/imports', {
         platform,
         username: name,
+        scope,
       });
-      router.push(`/report/${platform}/${encodeURIComponent(player.username)}?job=${encodeURIComponent(jobId)}`);
+      router.push(`/report/${platform}/${encodeURIComponent(player.username)}?job=${encodeURIComponent(jobId)}&scope=${scope}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -48,13 +64,16 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
 
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
-      <fieldset className={`switch ${styles.switch}`}>
-        <legend className="visually-hidden">Where you play</legend>
-        <input type="radio" id="platform-lichess" name="platform" checked={platform === 'lichess'} onChange={() => setPlatform('lichess')} />
-        <label htmlFor="platform-lichess">Lichess</label>
-        <input type="radio" id="platform-chesscom" name="platform" checked={platform === 'chesscom'} onChange={() => setPlatform('chesscom')} />
-        <label htmlFor="platform-chesscom">Chess.com</label>
-      </fieldset>
+      <div className={styles.options}>
+        <fieldset className={`switch ${styles.switch}`}>
+          <legend className="visually-hidden">Where you play</legend>
+          <input type="radio" id="platform-lichess" name="platform" checked={platform === 'lichess'} onChange={() => setPlatform('lichess')} />
+          <label htmlFor="platform-lichess">Lichess</label>
+          <input type="radio" id="platform-chesscom" name="platform" checked={platform === 'chesscom'} onChange={() => setPlatform('chesscom')} />
+          <label htmlFor="platform-chesscom">Chess.com</label>
+        </fieldset>
+        <ScopePicker name="import-scope" value={scope} onChange={chooseScope} />
+      </div>
       <div className={styles.row}>
         <label htmlFor="username" className="visually-hidden">
           Username
@@ -80,11 +99,12 @@ export function ImportForm({ defaultPlatform = 'lichess', defaultUsername = '', 
         </p>
       ) : (
         <p id="import-hint" className="hint">
-          {DEMO_MODE
-            ? 'Your last 100 games, analysed by Stockfish in your browser. Public games only, no sign-in needed.'
-            : 'Your last 100 games. Public games only, no sign-in needed.'}
+          {capitalise(scopeDescription(scope))}
+          {DEMO_MODE ? ', analysed by Stockfish in your browser.' : '.'} Public games only, no sign-in needed.
         </p>
       )}
     </form>
   );
 }
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

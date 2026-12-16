@@ -1,0 +1,11 @@
+.picker {
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+.picker:disabled label {
+  cursor: progress;
+}

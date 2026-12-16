@@ -3,17 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Platform } from '@/lib/api';
 import { platformName } from '@/lib/format';
-import { BROWSER_MAX_GAMES, LocalAnalysisError, analyseInBrowser, type LocalProgress } from '@/lib/local/analyse';
+import { LocalAnalysisError, analyseInBrowser, type LocalProgress } from '@/lib/local/analyse';
+import { REPORT_SCOPES, scopeDescription, type ReportScope } from '@/lib/scope';
 import progressStyles from './JobProgress.module.css';
 import styles from './LocalAnalysis.module.css';
 
 interface LocalAnalysisProps {
   platform: Platform;
   username: string;
-  /** Start at once, without asking: the person just submitted the import form. */
+  scope: ReportScope;
+  /** Start at once, without asking: the person just asked for these games. */
   autoStart: boolean;
-  /** Whether a report from an earlier run exists, which changes the wording. */
+  /** A report exists and this run looks for newer games. */
   again?: boolean;
+  /** Games of this setting already analysed in this browser, when it needs more. */
+  storedInScope?: number;
   onDone: () => void;
   onCancel?: () => void;
 }
@@ -25,7 +29,7 @@ function describe(progress: LocalProgress, username: string, platform: Platform)
     case 'importing':
       return `Downloading games: ${progress.imported} so far`;
     case 'analysing':
-      return `Checking every move with Stockfish: ${Math.min(progress.analysed, progress.total)} of ${progress.total} games done`;
+      return `Checking every move with Stockfish: ${Math.min(progress.analysed, progress.total)} of ${progress.total} new games done`;
     case 'reporting':
       return 'Writing the report…';
     case 'done':
@@ -48,10 +52,10 @@ function timeLeft(seconds: number): string {
 }
 
 /**
- * Runs the whole analysis in this browser for the online demo, which has no server:
- * the games come straight from Lichess or Chess.com and Stockfish runs in Web Workers.
+ * Runs the analysis in this browser for the online demo, which has no server: the games
+ * come straight from Lichess or Chess.com and Stockfish runs in Web Workers.
  */
-export function LocalAnalysis({ platform, username, autoStart, again = false, onDone, onCancel }: LocalAnalysisProps) {
+export function LocalAnalysis({ platform, username, scope, autoStart, again = false, storedInScope = 0, onDone, onCancel }: LocalAnalysisProps) {
   const [progress, setProgress] = useState<LocalProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [eta, setEta] = useState<string | null>(null);
@@ -69,6 +73,7 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
     setProgress({ stage: 'starting' });
     try {
       await analyseInBrowser(platform, username, {
+        scope,
         signal: abort.signal,
         onProgress: (next) => {
           if (abort.signal.aborted) return;
@@ -93,7 +98,7 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
     } finally {
       if (controller.current === abort) controller.current = null;
     }
-  }, [onDone, platform, username]);
+  }, [onDone, platform, scope, username]);
 
   const stop = useCallback(() => {
     controller.current?.abort();
@@ -106,7 +111,7 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
   useEffect(() => {
     if (autoStart) void start();
     return () => controller.current?.abort();
-    // Start once per page; `start` changes identity when the player does, which remounts this.
+    // Start once per mount; a new player or setting remounts this component.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -126,7 +131,7 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
           <div className={done === null ? progressStyles.indeterminate : progressStyles.bar} style={done === null ? undefined : { width: `${done * 100}%` }} />
         </div>
         <p className="hint">
-          {eta ?? 'This runs on your device, so keep this tab open.'} The report appears here when it is ready.
+          {eta ?? 'This runs on your device, so keep this tab open.'} Games already analysed in this browser are reused.
         </p>
         <p>
           <button type="button" className="quiet" onClick={stop}>
@@ -137,6 +142,11 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
     );
   }
 
+  const what = scopeDescription(scope, `${username}'s`);
+  const big = REPORT_SCOPES[scope].max > 100;
+  const duration = big
+    ? 'Up to 500 games can take several minutes on a laptop and much longer on a phone; games already analysed here are reused.'
+    : 'It takes a minute or two on a laptop, longer on a phone.';
   return (
     <section className={styles.intro}>
       {error && (
@@ -145,13 +155,24 @@ export function LocalAnalysis({ platform, username, autoStart, again = false, on
         </p>
       )}
       <p>
-        {again ? 'Analysing again downloads' : 'Blunderman downloads'} {username}&apos;s last {BROWSER_MAX_GAMES} games from {platformName(platform)} and checks
-        every move with Stockfish, here in your browser. Nothing is uploaded: the report is kept in this browser only. It takes a minute or two on a laptop,
-        longer on a phone.
+        {again ? (
+          <>Analysing again downloads {what} from {platformName(platform)} and checks any games played since.</>
+        ) : storedInScope > 0 ? (
+          <>
+            This setting needs more of {username}&apos;s games than this browser has: {storedInScope} are analysed so far. Blunderman downloads {what} from{' '}
+            {platformName(platform)} and checks the rest with Stockfish, here in your browser.
+          </>
+        ) : (
+          <>
+            Blunderman downloads {what} from {platformName(platform)} and checks every move with Stockfish, here in your browser. Nothing is uploaded: the
+            games stay in this browser.
+          </>
+        )}{' '}
+        {duration}
       </p>
       <p className={styles.actions}>
         <button type="button" onClick={() => void start()}>
-          {error ? 'Try again' : again ? 'Analyse again' : `Analyse ${username}'s games`}
+          {error ? 'Try again' : again ? 'Analyse again' : storedInScope > 0 ? `Analyse ${REPORT_SCOPES[scope].label.toLowerCase()}` : `Analyse ${username}'s games`}
         </button>
         {onCancel && (
           <button type="button" className="quiet" onClick={onCancel}>

@@ -2,6 +2,8 @@
 
 **Find where you lose at chess.** Blunderman downloads your games from Lichess or Chess.com, checks every move with Stockfish and tells you the habits that cost you points: the openings you score worst in, how your blunder rate climbs as your clock runs down, the phase of the game you play worst, and the winning positions you let slip. Then it turns your own mistakes into puzzles.
 
+A setting on every report chooses which games it covers: your **last 100 games**, your **last 500 games**, or the games you played in the **last 3 months** (up to 500). Switching is instant when the games are already analysed; otherwise Blunderman downloads and analyses only the games it is missing.
+
 Over-the-board players get the same report. Photograph or screenshot a board to read the position, or type the moves from a paper scoresheet, mistakes and all: a decoder that knows the rules of chess fixes the misread moves and turns them into a legal game.
 
 **Try it: [blunderman.vercel.app](https://blunderman.vercel.app).** The online demo has no backend at all, so it costs nothing to host: enter a Lichess or Chess.com username and your browser downloads the games straight from the site, analyses them with Stockfish compiled to WebAssembly in Web Workers, and keeps the report in the browser. The [board scanner and scoresheet checker](https://blunderman.vercel.app/scan) run in the browser too, and so does the [sample report](https://blunderman.vercel.app/report/demo/sample). Only photos of a real board need the vision service, so run Blunderman on your computer for those ([below](#running-it-locally)).
@@ -20,7 +22,7 @@ Every number below was measured in this repository; the commands to reproduce th
 | Board screenshots, different renderer inside a fake web page | Board found in 300 of 300 pages; every square read correctly on all 300 boards |
 | Board screenshots, 4 piece sets never seen in training | 99.6% of squares and 85.7% of whole boards read correctly |
 | Scoresheet decoding (simulated recognizer, 9,586 moves) | First-guess accuracy of 91.5%, 83.3% and 67.8% becomes 99.6%, 98.4% and 94.4% after decoding |
-| Tests | 123 automated tests: 90 core (20 of them hold the browser's board reader to the Python service), 7 end-to-end against real Postgres, Redis and Stockfish, 26 vision |
+| Tests | 133 automated tests: 99 core (20 of them hold the browser's board reader to the Python service), 8 end-to-end against real Postgres, Redis and Stockfish, 26 vision |
 
 ## What the report shows
 
@@ -66,12 +68,12 @@ flowchart LR
   api -->|reports, games| db
 ```
 
-1. **Import.** The worker streams a player's games from the Lichess export (NDJSON, with clocks and openings) or walks Chess.com's monthly archives, retrying politely on rate limits. Re-imports only fetch games newer than the last one stored.
+1. **Import.** The worker streams a player's games from the Lichess export (NDJSON, with clocks and openings) or walks Chess.com's monthly archives, retrying politely on rate limits. Re-imports only fetch games newer than the last one stored. Importing for a report setting (`POST /api/imports` with `scope` set to `last100`, `last500` or `months3`) fetches that setting's whole range instead, and the player's row records how far back the stored games are known to be complete.
 2. **Analyse.** Every position goes to a pool of Stockfish processes over UCI, one per CPU core. Results are cached in Postgres by position, so openings that repeat across games, and across players, are searched once.
-3. **Report.** Per-move win chance, accuracy, labels and game phase feed the report builder in `packages/core`, which is pure TypeScript and unit tested on constructed games with known answers.
+3. **Report.** Per-move win chance, accuracy, labels and game phase feed the report builder in `packages/core`, which is pure TypeScript and unit tested on constructed games with known answers. Reports, puzzles and game lists take the same `scope`, are built from the stored games for that setting, and say whether the stored games cover it (`packages/core/src/scope.ts` decides, from what each download asked for and got back).
 4. **Watch.** Progress streams to the browser over server-sent events while the job runs.
 
-**In the browser.** The online demo runs the same pipeline with no server. `packages/core` has a browser entry point (everything except the Node engine process), the page fetches games from Lichess and Chess.com directly (both APIs allow cross-origin requests), and Stockfish 19's lite single-threaded WebAssembly build runs in one Web Worker per CPU core, behind the same engine pool and UCI parsing the server uses. It searches 20,000 nodes per position instead of 40,000, as WebAssembly is slower than native code. Results go to IndexedDB, including a position cache, so analysing again only searches new positions. The engine files are GPL-licensed; see `apps/web/public/stockfish/README.txt`.
+**In the browser.** The online demo runs the same pipeline with no server. `packages/core` has a browser entry point (everything except the Node engine process), the page fetches games from Lichess and Chess.com directly (both APIs allow cross-origin requests), and Stockfish 19's lite single-threaded WebAssembly build runs in one Web Worker per CPU core, behind the same engine pool and UCI parsing the server uses. It searches 20,000 nodes per position instead of 40,000, as WebAssembly is slower than native code. Games go to IndexedDB, with what each download covered and a position cache, so a report for any setting is built from the stored games and analysing again only searches new games and positions. The engine files are GPL-licensed; see `apps/web/public/stockfish/README.txt`.
 
 Screenshots are read in the browser by a TypeScript port of the vision service (`packages/core/src/vision`): the same board finder, and the square network's forward pass written out in plain TypeScript, with no ML runtime. `python -m blunderman_vision.export_web` writes the network's weights for it (650 KB) and test pictures with the Python service's answers; on those pictures the port finds the same boards and positions, with square probabilities within 0.00001 of ONNX Runtime's. It reads a board in about 1.5 s in a Web Worker on a 2-core machine.
 
